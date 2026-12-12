@@ -91,7 +91,6 @@ export default function OpsDispatchPage() {
     loadWorkspace();
   }, [loadWorkspace]);
 
-  // Authenticated Realtime sync across hospitals, incidents, and override audit log
   useEffect(() => {
     if (!profile || profile.role !== 'dispatch') return;
     let supabase;
@@ -255,8 +254,8 @@ export default function OpsDispatchPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs font-medium text-slate-600">
-        Verifying 108 Dispatch JWT and loading corridor dataset...
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+        Loading 108 Dispatch Console...
       </div>
     );
   }
@@ -266,12 +265,12 @@ export default function OpsDispatchPage() {
       <div className="min-h-screen bg-slate-50">
         <OpsHeader profile={profile} hospital={null} />
         <main className="mx-auto max-w-xl px-4 py-12">
-          <div className="rounded-lg border border-red-300 bg-white p-6 text-center">
+          <div className="rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
             <h2 className="text-base font-bold text-red-900">Role Access Restricted</h2>
-            <p className="mt-2 text-xs text-slate-700">{roleError}</p>
+            <p className="mt-2 text-sm text-slate-600">{roleError}</p>
             <Link
               href={getRoleHomePath(profile.role)}
-              className="mt-4 inline-block rounded-md bg-slate-950 px-4 py-2 text-xs font-bold text-white"
+              className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white"
             >
               Go to Your Workspace
             </Link>
@@ -288,7 +287,7 @@ export default function OpsDispatchPage() {
       <button
         type="button"
         onClick={() => setSmsModalOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-slate-900 bg-white px-3 py-2 text-xs font-bold text-slate-950 hover:bg-slate-100"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
       >
         <MessageSquarePlus className="h-3.5 w-3.5" />
         Ingest 2G SMS
@@ -299,19 +298,18 @@ export default function OpsDispatchPage() {
           type="button"
           disabled={presetLoadingId !== null}
           onClick={() => setPresetMenuOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-red-800 bg-red-700 px-3 py-2 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-sm font-bold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
         >
           <AlertTriangle className="h-3.5 w-3.5" />
-          {presetLoadingId ? 'Simulating...' : 'Simulate Highway Crash'}
+          {presetLoadingId ? 'Simulating...' : 'Simulate Crash'}
           <ChevronDown className="h-3.5 w-3.5" />
         </button>
 
         {presetMenuOpen && (
-          <div className="absolute right-0 mt-2 w-80 rounded-lg border border-slate-300 bg-white p-2 shadow-xl sm:w-96">
-            <div className="mb-2 border-b border-slate-200 px-2 pb-1.5">
-              <p className="text-xs font-bold uppercase text-slate-900">
-                6 Corridor Crash Presets (Simulated)
-              </p>
+          <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl sm:w-96">
+            <div className="mb-1.5 border-b border-slate-100 px-2.5 pb-1.5">
+              <p className="text-sm font-bold text-slate-900">Corridor Crash Presets</p>
+              <p className="text-xs text-slate-500">All hospital data is SIMULATED.</p>
             </div>
             <div className="max-h-96 space-y-1 overflow-y-auto">
               {CRASH_PRESETS.map((preset) => (
@@ -323,10 +321,10 @@ export default function OpsDispatchPage() {
                     setPresetMenuOpen(false);
                     await handleRunPreset(preset);
                   }}
-                  className="w-full rounded-md border border-transparent px-2.5 py-2 text-left hover:border-slate-300 hover:bg-slate-50"
+                  className="w-full rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-slate-50"
                 >
-                  <div className="text-xs font-bold text-slate-950">{preset.name}</div>
-                  <p className="mt-0.5 text-[11px] text-slate-600">{preset.description}</p>
+                  <div className="text-sm font-bold text-slate-950">{preset.name}</div>
+                  <p className="mt-0.5 text-xs text-slate-600">{preset.description}</p>
                 </button>
               ))}
             </div>
@@ -339,14 +337,14 @@ export default function OpsDispatchPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <OpsHeader profile={profile} hospital={null} rightSlot={rightActions} />
-      <main className="mx-auto max-w-7xl px-4 py-5">
+      <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-6">
         {notice && (
-          <div className="mb-4 flex items-center justify-between rounded-md border border-emerald-700 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-950">
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-950">
             <span>{notice}</span>
             <button
               type="button"
               onClick={() => setNotice(null)}
-              className="text-xs font-bold underline"
+              className="text-sm font-bold underline"
             >
               Dismiss
             </button>
@@ -354,12 +352,12 @@ export default function OpsDispatchPage() {
         )}
 
         {globalError && (
-          <div className="mb-4 flex items-center justify-between rounded-md border border-red-700 bg-red-50 px-4 py-3 text-xs font-semibold text-red-900">
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900">
             <span>{globalError}</span>
             <button
               type="button"
               onClick={loadWorkspace}
-              className="rounded border border-red-800 bg-white px-2.5 py-1 text-xs font-bold text-red-900"
+              className="rounded-lg border border-red-300 bg-white px-2.5 py-1 text-sm font-bold text-red-900"
             >
               Retry
             </button>
@@ -386,8 +384,8 @@ export default function OpsDispatchPage() {
           setSelectedIncidentId(incident.id);
           setNotice(
             merged
-              ? `2G SMS (${reportCode}) merged into ${incident.incident_code} (${incident.report_count} total reports)${escalated ? ' — ESCALATED severity!' : ''}.`
-              : `2G SMS (${reportCode}) decoded and created incident ${incident.incident_code} (${incident.triage_level}).`
+              ? `2G SMS (${reportCode}) merged into ${incident.incident_code} (${incident.report_count} total reports)${escalated ? ' — severity escalated!' : ''}.`
+              : `2G SMS (${reportCode}) decoded into incident ${incident.incident_code} (${incident.triage_level}).`
           );
         }}
       />

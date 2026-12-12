@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { Activity, AlertTriangle, ArrowRight, Lock, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowRight, Lock } from 'lucide-react';
 import { JudgeDemoBar } from '../components/JudgeDemoBar';
 
 export default function HomeGatewayPage() {
@@ -13,113 +13,101 @@ export default function HomeGatewayPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+    <div className="flex min-h-screen flex-col bg-slate-50">
+      {/* Full-bleed atmospheric hero with Bengaluru highway corridor at dusk */}
+      <section className="relative overflow-hidden bg-slate-950 text-white">
+        <img
+          src="/images/corridor-hero.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/72 to-slate-950/25"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/40"
+        />
+
+        {/* Minimal Top Nav */}
+        <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-900 bg-slate-900 text-white">
-              <Activity className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 backdrop-blur-md">
+              <Activity className="h-4 w-4 text-white" />
             </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-950">GoldenHour OS</h1>
-              <p className="text-xs text-slate-600">
-                Bengaluru North/NW Corridor Trauma Routing &amp; Handover PoC
-              </p>
-            </div>
+            <span className="text-base font-bold tracking-tight text-white">GoldenHour OS</span>
           </div>
-          <span className="rounded border border-slate-300 bg-slate-100 px-2 py-1 font-mono text-[10px] font-bold text-slate-800">
-            SIMULATED HOSPITAL STATUSES
-          </span>
-        </div>
-      </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-        {/* Dual Portal Cards */}
-        <div className="grid gap-5 md:grid-cols-2">
-          {/* Public Bystander Portal */}
-          <section className="flex flex-col justify-between rounded-lg border-2 border-red-700 bg-white p-6">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded bg-red-100 px-2.5 py-1 font-mono text-[11px] font-bold text-red-900">
-                <AlertTriangle className="h-3.5 w-3.5" /> PUBLIC / BYSTANDER PORTAL — NO LOGIN
-              </span>
-              <h2 className="mt-3 text-xl font-bold text-slate-950">
-                Report a Road Crash Immediately
-              </h2>
-              <p className="mt-2 text-sm text-slate-700">
-                Fast, plain-language crash reporting designed for low-signal highways. Collects{' '}
-                <strong>zero personal identity (no name, phone, or photo)</strong> and generates a
-                single-SMS 2G backup string when offline.
-              </p>
-              <ul className="mt-3 space-y-1 text-xs text-slate-600">
-                <li>• Deterministic severity assessment (zero LLM guessing)</li>
-                <li>• Anonymous reporters see only their own report status receipt</li>
-                <li>• Zero direct access to hospital loads or other incidents</li>
-              </ul>
-            </div>
-
-            <Link
-              href="/report"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-md bg-red-700 px-4 py-3 text-sm font-bold text-white hover:bg-red-800"
-            >
-              Open Public Crash Reporter (/report)
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </section>
-
-          {/* Officials Portal */}
-          <section className="flex flex-col justify-between rounded-lg border border-slate-300 bg-white p-6">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-900">
-                <Lock className="h-3.5 w-3.5" /> OFFICIALS PORTAL — ROLE-BASED LOGIN
-              </span>
-              <h2 className="mt-3 text-xl font-bold text-slate-950">
-                108 Dispatch, ER Desk &amp; Hospital Admin
-              </h2>
-              <p className="mt-2 text-sm text-slate-700">
-                Authenticated workspaces protected by Supabase Auth JWT verification and strict
-                PostgreSQL Row-Level Security (RLS).
-              </p>
-              <ul className="mt-3 space-y-1 text-xs text-slate-600">
-                <li>
-                  • <strong>108 Dispatch (/ops/dispatch):</strong> Corridor map, ETDC routing,
-                  dispatch confirmation
-                </li>
-                <li>
-                  • <strong>ER Desk (/ops/er):</strong> Isolated to assigned hospital handovers &amp;
-                  PM-RAHAT-style mock packet
-                </li>
-                <li>
-                  • <strong>Hospital Admin (/ops/hospital):</strong> Self-updates own simulated ER
-                  load &amp; ICU status
-                </li>
-              </ul>
-            </div>
-
+          <div className="flex items-center gap-3">
+            <span className="hidden rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-slate-200 backdrop-blur-sm sm:inline-block">
+              SIMULATED DATA
+            </span>
             <Link
               href="/ops/login"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-md bg-slate-950 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
             >
-              Sign In to Officials Portal (/ops/login)
-              <ArrowRight className="h-4 w-4" />
+              <Lock className="h-4 w-4" />
+              Sign in
             </Link>
-          </section>
-        </div>
+          </div>
+        </header>
 
-        {/* One-Click Judge Demo Bar */}
+        {/* Hero Copy + Primary Actions */}
+        <div className="relative z-10 mx-auto max-w-6xl px-5 pb-16 pt-10 sm:px-8 sm:pb-24 sm:pt-16">
+          <div className="max-w-xl">
+            <p className="text-sm font-medium text-amber-300/95">
+              Bengaluru NH-44 / NH-48 Corridor
+            </p>
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
+              Right hospital.
+              <br />
+              First time. Even offline.
+            </h1>
+            <p className="mt-4 text-base leading-relaxed text-slate-200">
+              Capability-weighted trauma routing for road crash victims — deterministic triage,
+              live ETDC ranking, and 2G SMS fallback.
+            </p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                href="/report"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-red-950/30 transition-colors hover:bg-red-700"
+              >
+                Report a Crash
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/ops/login"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-6 py-3.5 text-base font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/20"
+              >
+                Officials Portal
+              </Link>
+            </div>
+
+            <p className="mt-4 text-sm text-slate-300">
+              Public reporting needs no login • Zero personal data • English &amp; ಕನ್ನಡ
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Clean Minimal Judge Demo Strip */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8 sm:py-10">
         <JudgeDemoBar />
-
-        {/* Honest Prototype Disclosure Footer */}
-        <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            <strong>Prototype Transparency Notice:</strong> Hospital trauma levels, PM-RAHAT
-            designations, ER load percentages, and ICU counts are <strong>SIMULATED</strong> and do
-            not represent real hospital accreditation or live occupancy. Pre-arrival ER packets are{' '}
-            <strong>PM-RAHAT-style mock packets</strong>, not live MoRTH e-DAR or 108 CAD
-            integrations.
-          </p>
-        </div>
       </main>
+
+      {/* Quiet Single-Line Honesty Disclosure */}
+      <footer className="border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-4 text-xs text-slate-500 sm:px-8">
+          <p>
+            Hospital trauma tiers, ER loads &amp; ICU counts are <strong className="text-slate-700">SIMULATED</strong>.
+            ER handovers are <strong className="text-slate-700">PM-RAHAT-style mock packets</strong> (not live e-DAR or 108).
+          </p>
+          <span className="text-xs text-slate-400">GoldenHour OS • Theme 3 PoC</span>
+        </div>
+      </footer>
     </div>
   );
 }

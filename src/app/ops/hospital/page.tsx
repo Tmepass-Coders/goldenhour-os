@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Lock,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
@@ -26,17 +27,17 @@ import type { HospitalCapabilities } from '../../../types';
 import type { HospitalRow, OfficialProfileRow } from '../../../types/db';
 
 const LOAD_BANDS = [
-  { label: 'Normal (45%)', value: 45, hint: '+0m penalty' },
-  { label: 'Busy (70%)', value: 70, hint: '+6m penalty' },
-  { label: 'Crowded (85%)', value: 85, hint: '+16m penalty' },
-  { label: 'Full / Divert (100%)', value: 100, hint: '+35m diversion' },
+  { label: 'Normal', pct: 45, hint: '+0m' },
+  { label: 'Busy', pct: 70, hint: '+6m' },
+  { label: 'Crowded', pct: 85, hint: '+16m' },
+  { label: 'Full', pct: 100, hint: '+35m' },
 ];
 
 const ASSET_ITEMS: Array<{ key: keyof HospitalCapabilities; label: string; desc: string }> = [
-  { key: 'ct_scan', label: 'CT Scan Operational', desc: 'Required for L1 & L2 trauma tiers' },
+  { key: 'ct_scan', label: 'CT Scan', desc: 'Required for L1 & L2 tiers' },
   { key: 'neurosurgery', label: 'Neurosurgery On-Call', desc: 'Required for L1 major trauma' },
-  { key: 'blood_bank', label: 'Blood Bank Stock Ready', desc: 'Required for L1 major trauma' },
-  { key: 'ot_24x7', label: '24x7 Emergency OT', desc: 'Required for L1 & L2 trauma tiers' },
+  { key: 'blood_bank', label: 'Blood Bank Ready', desc: 'Required for L1 major trauma' },
+  { key: 'ot_24x7', label: '24×7 Emergency OT', desc: 'Required for L1 & L2 tiers' },
 ];
 
 export default function OpsHospitalAdminPage() {
@@ -140,8 +141,8 @@ export default function OpsHospitalAdminPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs font-medium text-slate-600">
-        Verifying Hospital Admin JWT and loading facility status...
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+        Loading Hospital Admin Console...
       </div>
     );
   }
@@ -151,12 +152,12 @@ export default function OpsHospitalAdminPage() {
       <div className="min-h-screen bg-slate-50">
         <OpsHeader profile={profile} hospital={hospital} />
         <main className="mx-auto max-w-xl px-4 py-12">
-          <div className="rounded-lg border border-red-300 bg-white p-6 text-center">
+          <div className="rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
             <h2 className="text-base font-bold text-red-900">Role Access Restricted</h2>
-            <p className="mt-2 text-xs text-slate-700">{roleError}</p>
+            <p className="mt-2 text-sm text-slate-600">{roleError}</p>
             <Link
               href={getRoleHomePath(profile.role)}
-              className="mt-4 inline-block rounded-md bg-slate-950 px-4 py-2 text-xs font-bold text-white"
+              className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white"
             >
               Go to Your Workspace
             </Link>
@@ -170,177 +171,148 @@ export default function OpsHospitalAdminPage() {
 
   const freshnessBadgeStyle =
     freshnessInfo.freshnessStatus === 'FRESH'
-      ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
       : freshnessInfo.freshnessStatus === 'STALE'
-        ? 'border-amber-700 bg-amber-50 text-amber-950'
-        : 'border-red-700 bg-red-50 text-red-950';
+        ? 'border-amber-200 bg-amber-50 text-amber-900'
+        : 'border-red-300 bg-red-50 text-red-900';
 
   return (
     <div className="min-h-screen bg-slate-50">
       <OpsHeader profile={profile} hospital={hospital} />
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-        <div className="rounded-lg border border-slate-300 bg-white p-5">
-          {/* Facility Header */}
-          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">
-            <div>
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 lg:px-6">
+        {/* Facility Summary Bar */}
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold text-slate-950">{hospital.name}</h2>
-              <p className="text-xs text-slate-600">{hospital.address}</p>
+              <SimulatedBadge label="SIMULATED readiness data" />
             </div>
-            <SimulatedBadge label="ALL STATUSES SIMULATED" />
-          </div>
-
-          {/* Freshness & Tier Bar */}
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-            <SimulatedBadge label={`SIM BASE L${hospital.sim_trauma_level}`} />
-            <SimulatedBadge label={`SIM ${hospital.sim_pm_rahat_status}`} />
-            <span
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${freshnessBadgeStyle}`}
-            >
-              <Clock className="h-3 w-3" />
-              {freshnessInfo.freshnessStatus} ({freshnessInfo.statusAgeMinutes}m old • +
-              {freshnessInfo.stalenessPenaltyMin}m routing penalty)
-            </span>
-          </div>
-
-          {/* Effective Capability Downgrade Warning */}
-          {effectivePreview.capabilityDowngraded && (
-            <div className="mt-3 flex items-start gap-2 rounded-md border-2 border-red-700 bg-red-50 p-3 text-xs font-semibold text-red-950">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-800" />
-              <div>
-                <p>
-                  SIMULATED Effective Trauma Tier Downgraded: L{hospital.sim_trauma_level} → L
-                  {effectivePreview.effectiveTraumaLevel}
-                </p>
-                <p className="mt-0.5 font-normal">
-                  Missing critical assets: {effectivePreview.missingCriticalAssets.join(', ')}. Save
-                  below to push this downgrade to 108 Dispatch (L1 cases will auto-route elsewhere).
-                </p>
-              </div>
-            </div>
-          )}
-
-          {feedback && (
-            <div
-              className={`mt-4 rounded-md border px-3 py-2 text-xs font-semibold ${
-                feedback.type === 'ok'
-                  ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                  : 'border-red-700 bg-red-50 text-red-950'
-              }`}
-            >
-              {feedback.text}
-            </div>
-          )}
-
-          {/* 1. ER Load Quick Bands + Slider */}
-          <div className="mt-5 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <label htmlFor="er-load-range" className="font-bold uppercase text-slate-800">
-                1. SIMULATED ER Load Percentage
-              </label>
-              <span className="font-mono text-sm font-bold text-slate-950">{erLoad}%</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {LOAD_BANDS.map((band) => (
-                <button
-                  key={band.label}
-                  type="button"
-                  onClick={() => setErLoad(band.value)}
-                  className={`rounded-md border px-2.5 py-2 text-left text-xs font-bold ${
-                    erLoad === band.value
-                      ? 'border-slate-950 bg-slate-950 text-white'
-                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  <div>{band.label}</div>
-                  <div className="font-mono text-[10px] font-normal opacity-80">{band.hint}</div>
-                </button>
-              ))}
-            </div>
-
-            <input
-              id="er-load-range"
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={erLoad}
-              onChange={(e) => setErLoad(Number(e.target.value))}
-              className="w-full accent-slate-950"
-            />
-          </div>
-
-          {/* 2. Trauma ICU Beds */}
-          <div className="mt-5 flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
-            <div>
-              <span className="font-bold uppercase text-slate-800">
-                2. SIMULATED Trauma ICU Beds Available
+            <p className="mt-0.5 text-sm text-slate-500">{hospital.address}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <SimulatedBadge label={`SIM Base L${hospital.sim_trauma_level}`} />
+              <SimulatedBadge label={`SIM ${hospital.sim_pm_rahat_status}`} />
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${freshnessBadgeStyle}`}
+              >
+                <Clock className="h-3 w-3" />
+                {freshnessInfo.freshnessStatus} ({freshnessInfo.statusAgeMinutes}m old • +
+                {freshnessInfo.stalenessPenaltyMin}m routing penalty)
               </span>
-              <p className="text-[11px] text-slate-600">
-                Setting 0 ICU beds adds a +18m L1 surcharge in ETDC routing.
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() =>
+              patchHospital(
+                { confirmFresh: true },
+                'Heartbeat refreshed — staleness penalty reset to 0m.'
+              )
+            }
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Confirm Status Fresh
+          </button>
+        </div>
+
+        {effectivePreview.capabilityDowngraded && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-950">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+            <div>
+              <p className="font-bold">
+                SIMULATED Effective Tier Downgraded: L{hospital.sim_trauma_level} → L
+                {effectivePreview.effectiveTraumaLevel}
+              </p>
+              <p className="mt-0.5 text-red-900/90">
+                Missing critical assets: {effectivePreview.missingCriticalAssets.join(', ')}. Save
+                below so 108 Dispatch automatically routes L1 trauma elsewhere.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIcuBeds((n) => Math.max(0, n - 1))}
-                className="h-8 w-8 rounded border border-slate-300 bg-white font-mono text-sm font-bold text-slate-900"
-              >
-                -
-              </button>
-              <span className="w-8 text-center font-mono text-sm font-bold text-slate-950">
-                {icuBeds}
-              </span>
-              <button
-                type="button"
-                onClick={() => setIcuBeds((n) => Math.min(50, n + 1))}
-                className="h-8 w-8 rounded border border-slate-300 bg-white font-mono text-sm font-bold text-slate-900"
-              >
-                +
-              </button>
-            </div>
           </div>
+        )}
 
-          {/* 3. Critical Capability Asset Toggles */}
-          <div className="mt-5">
-            <p className="mb-2 text-xs font-bold uppercase text-slate-800">
-              3. SIMULATED Critical Trauma Assets (Self-Updated by Shift Lead)
-            </p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {ASSET_ITEMS.map((item) => {
-                const enabled = capabilities[item.key];
-                return (
+        {feedback && (
+          <div
+            className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${
+              feedback.type === 'ok'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                : 'border-red-200 bg-red-50 text-red-950'
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        {/* Clean 2-Column Controls */}
+        <div className="grid gap-5 lg:grid-cols-12">
+          {/* Left: Capacity (ER Load + ICU) */}
+          <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
+            <div>
+              <div className="flex items-center justify-between text-sm">
+                <label htmlFor="er-load-range" className="font-bold uppercase text-slate-700">
+                  SIMULATED ER Load
+                </label>
+                <span className="font-mono text-base font-extrabold text-slate-950">{erLoad}%</span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {LOAD_BANDS.map((band) => (
                   <button
-                    key={item.key}
+                    key={band.label}
                     type="button"
-                    onClick={() =>
-                      setCapabilities((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
-                    }
-                    className={`flex items-center justify-between rounded-md border p-3 text-left text-xs transition-colors ${
-                      enabled
-                        ? 'border-emerald-700 bg-emerald-50/50 text-slate-950'
-                        : 'border-red-400 bg-red-50 text-red-950'
+                    onClick={() => setErLoad(band.pct)}
+                    className={`rounded-lg border px-2 py-2 text-center text-sm font-bold transition-colors ${
+                      erLoad === band.pct
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
                     }`}
                   >
-                    <div>
-                      <div className="font-bold">{item.label}</div>
-                      <div className="text-[11px] opacity-80">{item.desc}</div>
-                    </div>
-                    <span
-                      className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
-                        enabled ? 'bg-emerald-700 text-white' : 'bg-red-700 text-white'
-                      }`}
-                    >
-                      {enabled ? 'ON' : 'DOWN'}
-                    </span>
+                    <div>{band.label}</div>
+                    <div className="font-mono text-xs font-normal opacity-80">{band.hint}</div>
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                ))}
+              </div>
 
-          {/* Primary Save + Confirm Fresh Buttons */}
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <input
+                id="er-load-range"
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={erLoad}
+                onChange={(e) => setErLoad(Number(e.target.value))}
+                className="mt-3 w-full accent-slate-900"
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
+              <div>
+                <div className="font-bold text-slate-900">SIMULATED Trauma ICU Beds</div>
+                <p className="text-xs text-slate-500">0 ICU beds adds +18m L1 surcharge</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIcuBeds((n) => Math.max(0, n - 1))}
+                  className="h-9 w-9 rounded-lg border border-slate-300 bg-white font-mono text-sm font-bold text-slate-900 hover:bg-slate-50"
+                >
+                  -
+                </button>
+                <span className="w-8 text-center font-mono text-base font-extrabold text-slate-950">
+                  {icuBeds}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIcuBeds((n) => Math.min(50, n + 1))}
+                  className="h-9 w-9 rounded-lg border border-slate-300 bg-white font-mono text-sm font-bold text-slate-900 hover:bg-slate-50"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
             <button
               type="button"
               disabled={saving}
@@ -352,58 +324,89 @@ export default function OpsHospitalAdminPage() {
                     simCapabilities: capabilities,
                     confirmFresh: true,
                   },
-                  'SIMULATED capacity & capability toggles saved and pushed to 108 Dispatch via Realtime.'
+                  'SIMULATED capacity & capability toggles pushed to 108 Dispatch via Realtime.'
                 )
               }
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-slate-950 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
             >
               <CheckCircle2 className="h-4 w-4" />
               {saving ? 'Saving...' : 'Save Status & Push to 108 Dispatch'}
             </button>
+          </section>
 
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() =>
-                patchHospital(
-                  { confirmFresh: true },
-                  'Heartbeat timestamp refreshed — staleness penalty reset to 0m.'
-                )
-              }
-              className="inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-900 bg-white px-4 py-2.5 text-xs font-bold text-slate-950 hover:bg-slate-100 disabled:opacity-60"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Confirm Status Fresh
-            </button>
-          </div>
+          {/* Right: 4 Critical Asset Toggles */}
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold uppercase text-slate-700">
+                SIMULATED Critical Trauma Assets
+              </h3>
+              <span className="font-mono text-xs font-bold text-slate-700">
+                Effective: L{effectivePreview.effectiveTraumaLevel}
+              </span>
+            </div>
 
-          {/* Judge Demo Staleness Simulation Controls */}
+            <div className="grid gap-2.5">
+              {ASSET_ITEMS.map((item) => {
+                const enabled = capabilities[item.key];
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() =>
+                      setCapabilities((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                    }
+                    className={`flex items-center justify-between rounded-lg border px-3.5 py-3 text-left text-sm transition-colors ${
+                      enabled
+                        ? 'border-emerald-200 bg-emerald-50/40 text-slate-900 hover:bg-emerald-50'
+                        : 'border-red-300 bg-red-50 text-red-950'
+                    }`}
+                  >
+                    <div>
+                      <div className="font-bold">{item.label}</div>
+                      <div className="text-xs opacity-75">{item.desc}</div>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${
+                        enabled ? 'bg-emerald-700 text-white' : 'bg-red-700 text-white'
+                      }`}
+                    >
+                      {enabled ? 'ON' : 'DOWN'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        {/* Quiet Judge Demo Staleness Controls + Privacy Note */}
+        <div className="grid gap-4 lg:grid-cols-12">
           {profile.is_demo && (
-            <div className="mt-5 rounded-md border border-amber-300 bg-amber-50 p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
-                <AlertTriangle className="h-4 w-4" />
-                Judge Demo Controls — Test Data-Freshness Staleness Penalty
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center lg:col-span-8">
+              <div className="flex items-start gap-2 text-sm text-amber-950">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <div>
+                  <p className="font-bold">Judge Demo: Test Data-Freshness Staleness Penalty</p>
+                  <p className="mt-0.5 text-xs text-amber-900">
+                    Set timestamp to 5h ago (+15m penalty + Call ER warning in 108 Dispatch), or reset
+                    to baseline.
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-[11px] text-amber-900">
-                Simulate an outdated hospital heartbeat (&gt;4 hours old) to watch 108 Dispatch apply
-                a +15m staleness penalty, show &quot;CALL ER&quot;, and automatically re-rank.
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() =>
                     patchHospital(
                       { simulateStaleHours: 5 },
-                      'Simulated 5h stale timestamp (+15m routing penalty + CALL ER warning active in 108 Dispatch).'
+                      'Simulated 5h stale timestamp (+15m penalty + Call ER warning active in 108 Dispatch).'
                     )
                   }
-                  className="inline-flex items-center gap-1 rounded border border-amber-800 bg-amber-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-60"
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-amber-800 disabled:opacity-60"
                 >
-                  <Clock className="h-3.5 w-3.5" />
-                  Simulate 5h Stale Data
+                  <Clock className="h-3.5 w-3.5" /> Simulate 5h Stale
                 </button>
-
                 <button
                   type="button"
                   disabled={saving}
@@ -423,20 +426,22 @@ export default function OpsHospitalAdminPage() {
                       'Reset Sparsh Yelahanka to fresh simulated baseline (52% ER, 6 ICU, all assets ON).'
                     )
                   }
-                  className="inline-flex items-center gap-1 rounded border border-slate-700 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset to Fresh Baseline
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset Baseline
                 </button>
               </div>
             </div>
           )}
 
-          <p className="mt-4 border-t border-slate-200 pt-3 text-[11px] text-slate-600">
-            <strong>Privacy Isolation (RLS):</strong> Hospital Admins manage only their own
-            facility&apos;s simulated readiness status and have zero database access to crash
-            incidents or patient handovers.
-          </p>
+          <div
+            className={`flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 ${
+              profile.is_demo ? 'lg:col-span-4' : 'lg:col-span-12'
+            }`}
+          >
+            <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span>RLS scoped to this hospital only.</span>
+          </div>
         </div>
       </main>
     </div>

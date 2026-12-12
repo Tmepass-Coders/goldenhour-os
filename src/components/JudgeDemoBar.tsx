@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Building2, KeyRound, Radio, Stethoscope } from 'lucide-react';
+import { ArrowRight, Building2, Radio, Stethoscope } from 'lucide-react';
 import { getRoleHomePath, loginWithDemoRole } from '../lib/authClient';
 import type { OfficialRole } from '../types';
 
@@ -26,75 +26,77 @@ export function JudgeDemoBar() {
   }
 
   return (
-    <div className="rounded-lg border border-slate-300 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-slate-800" />
-          <h3 className="text-sm font-bold text-slate-950">
-            Evaluator / Judge Demo Access (No Sign-Up Required)
-          </h3>
-        </div>
-        <span className="rounded border border-emerald-700 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-900">
-          REAL SUPABASE AUTH + RLS
+    <section aria-label="Judge Demo Access" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-700">
+          One-Click Demo Workspaces
+        </h2>
+        <span className="text-xs font-medium text-emerald-700">
+          Supabase Auth + RLS
         </span>
       </div>
-      <p className="mt-2 text-xs text-slate-600">
-        One click signs into a pre-seeded role-scoped Supabase Auth account via a server-only API
-        route (no credentials in client code). Database Row-Level Security isolates each role.
-      </p>
 
       {error && (
-        <div className="mt-3 rounded-md border border-red-700 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">
           {error}
         </div>
       )}
 
-      <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <button
           type="button"
           disabled={loadingRole !== null}
           onClick={() => handleDemoClick('dispatch')}
-          className="flex flex-col items-start rounded-md border border-slate-900 bg-slate-950 p-3 text-left text-white hover:bg-slate-800 disabled:opacity-60"
+          className="group flex items-center justify-between rounded-xl border border-slate-900 bg-slate-900 px-4 py-4 text-left text-white shadow-sm transition-colors hover:bg-slate-800 disabled:opacity-60"
         >
-          <div className="flex items-center gap-1.5 text-xs font-bold">
-            <Radio className="h-4 w-4" />
-            {loadingRole === 'dispatch' ? 'Signing in...' : 'Demo as 108 Dispatcher'}
+          <div className="flex items-center gap-3">
+            <Radio className="h-5 w-5 shrink-0 text-amber-300" />
+            <div>
+              <div className="text-base font-semibold">
+                {loadingRole === 'dispatch' ? 'Signing in...' : '108 Dispatch'}
+              </div>
+              <div className="text-xs text-slate-300">Corridor map &amp; ETDC routing</div>
+            </div>
           </div>
-          <span className="mt-1 text-[11px] text-slate-300">
-            All corridor incidents, map &amp; ETDC routing
-          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
         </button>
 
         <button
           type="button"
           disabled={loadingRole !== null}
           onClick={() => handleDemoClick('er_desk')}
-          className="flex flex-col items-start rounded-md border border-slate-300 bg-white p-3 text-left text-slate-950 hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
+          className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-slate-950 shadow-sm transition-colors hover:border-slate-400 disabled:opacity-60"
         >
-          <div className="flex items-center gap-1.5 text-xs font-bold">
-            <Stethoscope className="h-4 w-4 text-emerald-800" />
-            {loadingRole === 'er_desk' ? 'Signing in...' : 'Demo as Sparsh ER Desk'}
+          <div className="flex items-center gap-3">
+            <Stethoscope className="h-5 w-5 shrink-0 text-emerald-700" />
+            <div>
+              <div className="text-base font-semibold">
+                {loadingRole === 'er_desk' ? 'Signing in...' : 'Sparsh ER Desk'}
+              </div>
+              <div className="text-xs text-slate-500">Incoming mock handovers</div>
+            </div>
           </div>
-          <span className="mt-1 text-[11px] text-slate-600">
-            Scoped strictly to Sparsh Yelahanka handovers
-          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
         </button>
 
         <button
           type="button"
           disabled={loadingRole !== null}
           onClick={() => handleDemoClick('hospital_admin')}
-          className="flex flex-col items-start rounded-md border border-slate-300 bg-white p-3 text-left text-slate-950 hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
+          className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-slate-950 shadow-sm transition-colors hover:border-slate-400 disabled:opacity-60"
         >
-          <div className="flex items-center gap-1.5 text-xs font-bold">
-            <Building2 className="h-4 w-4 text-slate-800" />
-            {loadingRole === 'hospital_admin' ? 'Signing in...' : 'Demo as Sparsh Admin'}
+          <div className="flex items-center gap-3">
+            <Building2 className="h-5 w-5 shrink-0 text-slate-700" />
+            <div>
+              <div className="text-base font-semibold">
+                {loadingRole === 'hospital_admin' ? 'Signing in...' : 'Sparsh Admin'}
+              </div>
+              <div className="text-xs text-slate-500">ER load, ICU &amp; assets</div>
+            </div>
           </div>
-          <span className="mt-1 text-[11px] text-slate-600">
-            Self-update Sparsh simulated ER load &amp; ICU
-          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
-    </div>
+    </section>
   );
 }

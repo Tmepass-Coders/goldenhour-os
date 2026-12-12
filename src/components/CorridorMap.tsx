@@ -19,7 +19,7 @@ function makePinIcon(bgHex: string, label: string, size = 28) {
     className: '',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
-    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${bgHex};color:#ffffff;border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;font-family:ui-monospace,monospace;">${label}</div>`,
+    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${bgHex};color:#ffffff;border:2.5px solid #ffffff;box-shadow:0 2px 6px rgba(15,23,42,0.35);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;font-family:ui-monospace,monospace;">${label}</div>`,
   });
 }
 
@@ -68,17 +68,23 @@ export default function CorridorMap({
 
     const boundsPoints: L.LatLngExpression[] = [[crashLat, crashLng]];
 
-    // Crash pin
+    // Crash pin with permanent readable label
     L.marker([crashLat, crashLng], {
-      icon: makePinIcon('#b91c1c', '!', 32),
-      zIndexOffset: 1000,
+      icon: makePinIcon('#b91c1c', 'SOS', 34),
+      zIndexOffset: 1100,
     })
+      .bindTooltip('Crash Scene', {
+        permanent: true,
+        direction: 'top',
+        offset: [0, -18],
+        className: 'gh-map-label',
+      })
       .bindPopup(
         `<strong>Crash Site</strong><br/>${locationLabel}<br/>${crashLat.toFixed(4)}, ${crashLng.toFixed(4)}`
       )
       .addTo(group);
 
-    // Line to nearest (baseline) if different from recommended
+    // Nearest baseline dashed crimson route (when different from recommended)
     if (nearest.hospital.code !== recommended.hospital.code) {
       L.polyline(
         [
@@ -87,14 +93,14 @@ export default function CorridorMap({
         ],
         {
           color: '#dc2626',
-          weight: 3,
-          dashArray: '6, 8',
+          weight: 3.5,
+          dashArray: '7, 8',
           opacity: 0.85,
         }
       ).addTo(group);
     }
 
-    // Line to recommended hospital
+    // Recommended definitive-care solid emerald route
     L.polyline(
       [
         [crashLat, crashLng],
@@ -102,7 +108,7 @@ export default function CorridorMap({
       ],
       {
         color: '#047857',
-        weight: 4,
+        weight: 5,
         opacity: 0.95,
       }
     ).addTo(group);
@@ -110,43 +116,59 @@ export default function CorridorMap({
     // Hospital markers
     for (const item of allRanked) {
       const isRec = item.hospital.code === recommended.hospital.code;
-      const isNearWrong =
-        item.hospital.code === nearest.hospital.code && !isRec && !item.capabilityMatch;
+      const isNearBypassed =
+        item.hospital.code === nearest.hospital.code && !isRec;
 
-      let bg = '#475569';
-      let tag = `L${item.hospital.sim_trauma_level}`;
+      let bg = '#64748b';
+      let tag = `L${item.effectiveTraumaLevel}`;
       let size = 24;
 
       if (isRec) {
         bg = '#047857';
         tag = 'REC';
         size = 34;
-      } else if (isNearWrong) {
-        bg = '#b45309';
+      } else if (isNearBypassed) {
+        bg = '#dc2626';
         tag = 'NR';
         size = 30;
       } else if (item.isOverloaded) {
         bg = '#991b1b';
         tag = 'FULL';
-        size = 28;
+        size = 26;
       }
 
-      if (isRec || item.hospital.code === nearest.hospital.code) {
+      if (isRec || isNearBypassed) {
         boundsPoints.push([item.hospital.lat, item.hospital.lng]);
       }
 
-      L.marker([item.hospital.lat, item.hospital.lng], {
+      const marker = L.marker([item.hospital.lat, item.hospital.lng], {
         icon: makePinIcon(bg, tag, size),
-        zIndexOffset: isRec ? 900 : isNearWrong ? 800 : 100,
-      })
-        .bindPopup(
-          `<div style="font-size:12px;line-height:1.4">
-            <strong>${item.hospital.name}</strong><br/>
-            <span>SIMULATED: L${item.hospital.sim_trauma_level} | ${item.hospital.sim_pm_rahat_status} | ER ${item.hospital.sim_er_load_pct}%</span><br/>
-            <span>Road: ${item.distanceKm} km | Travel: ${item.travelEtaMin} min | <strong>ETDC: ${item.etdcMin} min</strong></span>
-          </div>`
-        )
-        .addTo(group);
+        zIndexOffset: isRec ? 1000 : isNearBypassed ? 900 : 100,
+      }).bindPopup(
+        `<div style="font-size:12px;line-height:1.45">
+          <strong>${item.hospital.name}</strong><br/>
+          <span>SIMULATED: L${item.effectiveTraumaLevel} | ${item.hospital.sim_pm_rahat_status} | ER ${item.hospital.sim_er_load_pct}%</span><br/>
+          <span>Road: ${item.distanceKm} km | Travel: ${item.travelEtaMin}m | <strong>ETDC: ${item.etdcMin}m</strong></span>
+        </div>`
+      );
+
+      if (isRec) {
+        marker.bindTooltip(`REC: ${item.hospital.name} (${item.etdcMin}m)`, {
+          permanent: true,
+          direction: 'bottom',
+          offset: [0, 18],
+          className: 'gh-map-label',
+        });
+      } else if (isNearBypassed) {
+        marker.bindTooltip(`NEAREST: ${item.hospital.name} (${item.etdcMin}m)`, {
+          permanent: true,
+          direction: 'right',
+          offset: [14, 0],
+          className: 'gh-map-label',
+        });
+      }
+
+      marker.addTo(group);
     }
 
     const bounds = L.latLngBounds(boundsPoints);
@@ -154,24 +176,25 @@ export default function CorridorMap({
   }, [crashLat, crashLng, locationLabel, nearest, recommended, allRanked]);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-300 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-        <span className="font-semibold text-slate-900">
-          Bengaluru North/NW Corridor Map (OpenStreetMap)
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2.5 text-xs">
+        <span className="font-bold text-slate-900">
+          Bengaluru North/NW Corridor Map
         </span>
-        <div className="flex flex-wrap items-center gap-3 text-[11px]">
-          <span className="inline-flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
+          <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-red-700" /> Crash
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-700" /> Recommended (Solid)
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-1 w-4 rounded bg-emerald-700" /> Recommended route
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-700" /> Nearest Baseline (Dashed)
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-red-600" />{' '}
+            Nearest baseline
           </span>
         </div>
       </div>
-      <div ref={containerRef} className="h-72 w-full sm:h-80" />
+      <div ref={containerRef} className="h-[340px] w-full lg:h-[400px]" />
     </div>
   );
 }
