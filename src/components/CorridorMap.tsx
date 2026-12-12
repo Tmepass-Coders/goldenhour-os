@@ -14,6 +14,16 @@ interface CorridorMapProps {
   allRanked: HospitalRouteEvaluation[];
 }
 
+function shortenHospitalName(name: string): string {
+  return name
+    .replace(/\bMulti\s+Speciality\b/gi, '')
+    .replace(/\bSuper\s+Speciality\b/gi, '')
+    .replace(/\bHospital\b/gi, '')
+    .replace(/\bMemorial\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function makePinIcon(bgHex: string, label: string, size = 28) {
   return L.divIcon({
     className: '',
@@ -153,17 +163,17 @@ export default function CorridorMap({
       );
 
       if (isRec) {
-        marker.bindTooltip(`REC: ${item.hospital.name} (${item.etdcMin}m)`, {
+        marker.bindTooltip(`REC: ${shortenHospitalName(item.hospital.name)} (${item.etdcMin}m)`, {
           permanent: true,
           direction: 'bottom',
           offset: [0, 18],
           className: 'gh-map-label',
         });
       } else if (isNearBypassed) {
-        marker.bindTooltip(`NEAREST: ${item.hospital.name} (${item.etdcMin}m)`, {
+        marker.bindTooltip(`NEAR: ${shortenHospitalName(item.hospital.name)} (${item.etdcMin}m)`, {
           permanent: true,
-          direction: 'right',
-          offset: [14, 0],
+          direction: 'left',
+          offset: [-14, 0],
           className: 'gh-map-label',
         });
       }

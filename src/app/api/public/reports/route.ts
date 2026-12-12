@@ -60,6 +60,44 @@ async function insertIncidentReportSafe(
   return first;
 }
 
+async function loadExistingReceiptByOfflineId(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  clientOfflineId: string
+) {
+  const { data: existingReport, error: repErr } = await supabase
+    .from('incident_reports')
+    .select('*')
+    .eq('client_offline_id', clientOfflineId)
+    .maybeSingle();
+
+  if (repErr || !existingReport) return { receipt: null, error: repErr };
+
+  const typedRep = existingReport as IncidentReportRow;
+  const { data: parentInc } = await supabase
+    .from('incidents')
+    .select('incident_code, status, triage_level, report_count, sms_payload, updated_at')
+    .eq('id', typedRep.incident_id)
+    .single();
+
+  return {
+    error: null,
+    receipt: {
+      reportCode: typedRep.report_code,
+      reporterToken: typedRep.reporter_token,
+      incidentCode: parentInc?.incident_code ?? 'PENDING',
+      incidentStatus: parentInc?.status ?? 'triaged',
+      triageLevel: parentInc?.triage_level ?? typedRep.triage_level,
+      mergedIntoExisting: typedRep.merged_into_existing,
+      triggeredEscalation: typedRep.triggered_escalation,
+      reportCount: parentInc?.report_count ?? 1,
+      locationLabel: typedRep.location_label,
+      smsPayload: parentInc?.sms_payload ?? '',
+      createdAt: typedRep.created_at,
+      updatedAt: parentInc?.updated_at ?? typedRep.created_at,
+    },
+  };
+}
+
 function makeCode(prefix: string): string {
   const rand = crypto.randomInt(1000, 9999);
   const stamp = Date.now().toString().slice(-4);
@@ -138,41 +176,13 @@ export async function POST(request: Request) {
 
     // 2. Idempotency check via client_offline_id (returns only the caller's own scoped receipt)
     if (clientOfflineId) {
-      const { data: existingReport, error: repErr } = await supabase
-        .from('incident_reports')
-        .select('*')
-        .eq('client_offline_id', clientOfflineId)
-        .maybeSingle();
-
-      if (repErr) {
-        return NextResponse.json({ error: repErr.message }, { status: 500 });
+      const existing = await loadExistingReceiptByOfflineId(supabase, clientOfflineId);
+      if (existing.error) {
+        return NextResponse.json({ error: existing.error.message }, { status: 500 });
       }
-      if (existingReport) {
-        const typedRep = existingReport as IncidentReportRow;
-        const { data: parentInc } = await supabase
-          .from('incidents')
-          .select('incident_code, status, triage_level, report_count, sms_payload, updated_at')
-          .eq('id', typedRep.incident_id)
-          .single();
-
+      if (existing.receipt) {
         return NextResponse.json(
-          {
-            deduplicated: true,
-            receipt: {
-              reportCode: typedRep.report_code,
-              reporterToken: typedRep.reporter_token,
-              incidentCode: parentInc?.incident_code ?? 'PENDING',
-              incidentStatus: parentInc?.status ?? 'triaged',
-              triageLevel: parentInc?.triage_level ?? typedRep.triage_level,
-              mergedIntoExisting: typedRep.merged_into_existing,
-              triggeredEscalation: typedRep.triggered_escalation,
-              reportCount: parentInc?.report_count ?? 1,
-              locationLabel: typedRep.location_label,
-              smsPayload: parentInc?.sms_payload ?? '',
-              createdAt: typedRep.created_at,
-              updatedAt: parentInc?.updated_at ?? typedRep.created_at,
-            },
-          },
+          { deduplicated: true, receipt: existing.receipt },
           { status: 200 }
         );
       }
@@ -323,6 +333,15 @@ export async function POST(request: Request) {
       });
 
       if (repInsErr) {
+        if (repInsErr.code === '23505' && clientOfflineId) {
+          const raced = await loadExistingReceiptByOfflineId(supabase, clientOfflineId);
+          if (raced.receipt) {
+            return NextResponse.json(
+              { deduplicated: true, receipt: raced.receipt },
+              { status: 200 }
+            );
+          }
+        }
         return NextResponse.json({ error: repInsErr.message }, { status: 500 });
       }
 
@@ -412,6 +431,15 @@ export async function POST(request: Request) {
       .single();
 
     if (incErr) {
+      if (incErr.code === '23505' && clientOfflineId) {
+        const raced = await loadExistingReceiptByOfflineId(supabase, clientOfflineId);
+        if (raced.receipt) {
+          return NextResponse.json(
+            { deduplicated: true, receipt: raced.receipt },
+            { status: 200 }
+          );
+        }
+      }
       return NextResponse.json({ error: incErr.message }, { status: 500 });
     }
 
@@ -437,6 +465,15 @@ export async function POST(request: Request) {
     });
 
     if (repErr) {
+      if (repErr.code === '23505' && clientOfflineId) {
+        const raced = await loadExistingReceiptByOfflineId(supabase, clientOfflineId);
+        if (raced.receipt) {
+          return NextResponse.json(
+            { deduplicated: true, receipt: raced.receipt },
+            { status: 200 }
+          );
+        }
+      }
       return NextResponse.json({ error: repErr.message }, { status: 500 });
     }
 

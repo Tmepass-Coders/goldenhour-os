@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, ChevronDown, MessageSquarePlus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, MessageSquarePlus, RotateCcw } from 'lucide-react';
 import { CRASH_PRESETS } from '../../../config/presets';
 import { getSupabaseBrowserClient } from '../../../lib/supabaseClient';
 import {
@@ -38,6 +38,8 @@ export default function OpsDispatchPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
   const [presetLoadingId, setPresetLoadingId] = useState<string | null>(null);
+  const [resettingDemo, setResettingDemo] = useState(false);
+  const [trafficRegime, setTrafficRegime] = useState<TrafficRegime>('MODERATE');
   const [smsModalOpen, setSmsModalOpen] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
@@ -205,14 +207,47 @@ export default function OpsDispatchPage() {
     }
   }
 
+  async function resetDemoHospitals(showNotice = false): Promise<HospitalRow[]> {
+    const res = await authFetch('/api/hospitals/reset-demo', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to reset demo corridor hospitals.');
+    }
+    const freshHospitals = (data.hospitals ?? []) as HospitalRow[];
+    setHospitals(freshHospitals);
+    if (showNotice) {
+      setNotice('Demo corridor reset: all 12 hospitals restored to fresh SIMULATED baseline.');
+    }
+    return freshHospitals;
+  }
+
+  async function handleResetDemoClick() {
+    setResettingDemo(true);
+    setGlobalError(null);
+    setNotice(null);
+    try {
+      await resetDemoHospitals(true);
+    } catch (err) {
+      setGlobalError(err instanceof Error ? err.message : 'Failed to reset demo corridor.');
+    } finally {
+      setResettingDemo(false);
+    }
+  }
+
   async function handleRunPreset(preset: CrashPreset) {
     setPresetLoadingId(preset.id);
     setGlobalError(null);
     setNotice(null);
     try {
+      // Reset corridor hospital states first so every preset runs cleanly in any order
+      let currentHospitals = hospitals;
+      if (profile?.is_demo) {
+        currentHospitals = await resetDemoHospitals(false);
+      }
+
       if (preset.hospitalOverrides?.length) {
         for (const ov of preset.hospitalOverrides) {
-          const target = hospitals.find((h) => h.code === ov.code);
+          const target = currentHospitals.find((h) => h.code === ov.code);
           if (target) {
             await handleUpdateHospitalLoad(
               target.id,
@@ -222,6 +257,9 @@ export default function OpsDispatchPage() {
           }
         }
       }
+
+      // Sync traffic regime so live Dispatch ETDC matches evaluation.md to the decimal
+      setTrafficRegime(preset.trafficRegime);
 
       const res = await authFetch('/api/incidents', {
         method: 'POST',
@@ -284,6 +322,18 @@ export default function OpsDispatchPage() {
 
   const rightActions = (
     <>
+      {profile.is_demo && (
+        <button
+          type="button"
+          disabled={resettingDemo || presetLoadingId !== null}
+          onClick={handleResetDemoClick}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+        >
+          <RotateCcw className={`h-3.5 w-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
+          {resettingDemo ? 'Resetting...' : 'Reset Demo'}
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => setSmsModalOpen(true)}
@@ -373,6 +423,8 @@ export default function OpsDispatchPage() {
           onConfirmDispatch={handleConfirmDispatch}
           onUpdateHospitalLoad={profile.is_demo ? handleUpdateHospitalLoad : undefined}
           allowDemoLoadSliders={profile.is_demo}
+          activeTrafficRegime={trafficRegime}
+          onTrafficRegimeChange={setTrafficRegime}
         />
       </main>
 

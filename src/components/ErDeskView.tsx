@@ -11,6 +11,10 @@ import {
   Square,
 } from 'lucide-react';
 import { SimulatedBadge } from './SimulatedBadge';
+import {
+  formatCountdown,
+  getHandoverSecondsRemaining,
+} from '../lib/handoverCountdown';
 import type { HandoverRow, HospitalRow, IncidentRow } from '../types/db';
 
 interface ErDeskViewProps {
@@ -25,13 +29,6 @@ interface ErDeskViewProps {
       markHandedOver?: boolean;
     }
   ) => Promise<void>;
-}
-
-function formatCountdown(secondsRemaining: number): string {
-  if (secondsRemaining <= 0) return 'ARRIVED';
-  const mins = Math.floor(secondsRemaining / 60);
-  const secs = Math.floor(secondsRemaining % 60);
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export function ErDeskView({
@@ -104,10 +101,7 @@ export function ErDeskView({
     );
   }
 
-  const arrivalEpochMs =
-    new Date(activeHandover.updated_at || activeHandover.created_at).getTime() +
-    Number(activeHandover.eta_minutes) * 60 * 1000;
-  const secondsLeft = Math.max(0, Math.floor((arrivalEpochMs - nowMs) / 1000));
+  const secondsLeft = getHandoverSecondsRemaining(activeHandover, nowMs);
   const packet = activeHandover.mock_packet_payload;
   const completedChecks = activeHandover.pre_arrival_checklist.filter((c) => c.done).length;
 
@@ -347,6 +341,14 @@ export function ErDeskView({
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 <SimulatedBadge label={`SIM L${packet.receiving_hospital.sim_trauma_level}`} />
                 <SimulatedBadge label={`SIM ${packet.receiving_hospital.sim_pm_rahat_status}`} />
+                {packet.receiving_hospital.capability_downgraded && (
+                  <span className="inline-flex items-center rounded-full border border-red-300 bg-red-50 px-2 py-0.5 font-mono text-xs font-bold text-red-900">
+                    Downgraded → EFF L{packet.receiving_hospital.effective_trauma_level}
+                    {packet.receiving_hospital.missing_critical_assets?.length
+                      ? ` (missing ${packet.receiving_hospital.missing_critical_assets.join(', ')})`
+                      : ''}
+                  </span>
+                )}
               </div>
             </div>
 

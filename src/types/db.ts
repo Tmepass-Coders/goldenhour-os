@@ -123,6 +123,7 @@ export interface MockHandoverPacket {
   packet_version: 'PM_RAHAT_MOCK_V1';
   incident_code: string;
   crash_timestamp_utc: string;
+  dispatched_at?: string;
   crash_coordinates: { lat: number; lng: number };
   location_label: string;
   triage_summary: {
@@ -138,6 +139,9 @@ export interface MockHandoverPacket {
     code: string;
     name: string;
     sim_trauma_level: number;
+    effective_trauma_level?: number;
+    capability_downgraded?: boolean;
+    missing_critical_assets?: string[];
     sim_pm_rahat_status: string;
     status_label: 'SIMULATED';
   };

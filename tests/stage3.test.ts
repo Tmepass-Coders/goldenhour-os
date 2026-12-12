@@ -5,6 +5,11 @@ import {
   computeStalenessPenalty,
   rankHospitalsForCrash,
 } from '../src/lib/routingEngine';
+import {
+  formatCountdown,
+  getHandoverArrivalEpochMs,
+  getHandoverSecondsRemaining,
+} from '../src/lib/handoverCountdown';
 import { SEED_HOSPITALS } from '../supabase/seed';
 
 const NOW_MS = Date.parse('2026-12-12T20:00:00.000Z');
@@ -146,5 +151,69 @@ describe('Stage 3 — Data Freshness (Staleness), Capability Asset Downgrade & E
 
     expect(half.stalenessPenaltyMinutes.map((t) => t.penaltyMin)).toEqual([0, 3, 7.5]);
     expect(high.stalenessPenaltyMinutes.map((t) => t.penaltyMin)).toEqual([0, 9, 22.5]);
+  });
+
+  it('35. anchors ER handover countdown to dispatched_at/created_at and ignores updated_at mutations', () => {
+    const dispatchedAt = '2026-12-12T20:00:00.000Z';
+    const createdAt = '2026-12-12T19:59:00.000Z';
+    const checkNowMs = Date.parse('2026-12-12T20:03:00.000Z'); // 3 min after dispatch
+
+    const baseHandover = {
+      created_at: createdAt,
+      eta_minutes: 11,
+      mock_packet_payload: {
+        dispatched_at: dispatchedAt,
+      } as unknown as import('../src/types/db').MockHandoverPacket,
+    };
+
+    const arrivalBefore = getHandoverArrivalEpochMs(baseHandover);
+    const remainingBefore = getHandoverSecondsRemaining(baseHandover, checkNowMs);
+    expect(remainingBefore).toBe(8 * 60); // 11m - 3m = 8m (08:00)
+    expect(formatCountdown(remainingBefore)).toBe('08:00');
+
+    // Simulate checklist toggle advancing updated_at (must not alter arrival epoch)
+    const afterChecklistToggle = {
+      ...baseHandover,
+      updated_at: '2026-12-12T20:03:00.000Z',
+    };
+    expect(getHandoverArrivalEpochMs(afterChecklistToggle)).toBe(arrivalBefore);
+    expect(getHandoverSecondsRemaining(afterChecklistToggle, checkNowMs)).toBe(8 * 60);
+
+    // Fallback to created_at when dispatched_at is absent on legacy packets
+    const legacyHandover = {
+      created_at: createdAt,
+      eta_minutes: 10,
+      mock_packet_payload: {} as unknown as import('../src/types/db').MockHandoverPacket,
+    };
+    expect(getHandoverSecondsRemaining(legacyHandover, checkNowMs)).toBe(6 * 60);
+  });
+
+  it('36. enforces effectiveTraumaLevel consistency on downgraded L1 and L2 hospitals', () => {
+    const sparshL1 = SEED_HOSPITALS.find((h) => h.code === 'HOSP-NH44-SPARSH-YEL')!;
+    const manipalL2 = SEED_HOSPITALS.find((h) => h.code === 'HOSP-NH44-MANIPAL-YEL')!;
+
+    // L1 missing Blood Bank -> effective L2
+    const l1NoBlood = computeEffectiveTraumaLevel({
+      ...sparshL1,
+      sim_capabilities: { ...sparshL1.sim_capabilities, blood_bank: false },
+    });
+    expect(l1NoBlood.effectiveTraumaLevel).toBe(2);
+    expect(l1NoBlood.capabilityDowngraded).toBe(true);
+    expect(l1NoBlood.missingCriticalAssets).toEqual(['Blood Bank']);
+
+    // L2 missing 24x7 OT -> effective L3
+    const l2NoOt = computeEffectiveTraumaLevel({
+      ...manipalL2,
+      sim_capabilities: { ...manipalL2.sim_capabilities, ot_24x7: false },
+    });
+    expect(l2NoOt.effectiveTraumaLevel).toBe(3);
+    expect(l2NoOt.capabilityDowngraded).toBe(true);
+    expect(l2NoOt.missingCriticalAssets).toEqual(['24x7 OT']);
+
+    // L2 with CT + 24x7 OT intact -> stays L2 (not downgraded)
+    const l2Intact = computeEffectiveTraumaLevel(manipalL2);
+    expect(l2Intact.effectiveTraumaLevel).toBe(2);
+    expect(l2Intact.capabilityDowngraded).toBe(false);
+    expect(l2Intact.missingCriticalAssets).toEqual([]);
   });
 });

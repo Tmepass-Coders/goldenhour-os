@@ -7,6 +7,10 @@ import type { HospitalRow, OfficialProfileRow } from '../types/db';
 export interface MePayload {
   profile: OfficialProfileRow;
   hospital: HospitalRow | null;
+  session?: {
+    access_token: string;
+    refresh_token: string;
+  };
 }
 
 export function getRoleHomePath(role: OfficialRole): string {
@@ -106,5 +110,16 @@ export async function fetchCurrentOfficial(): Promise<MePayload | null> {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'Failed to verify current session.');
   }
-  return (await res.json()) as MePayload;
+  const payload = (await res.json()) as MePayload;
+  if (payload.session?.access_token && payload.session?.refresh_token) {
+    try {
+      await hydrateBrowserSupabaseSession(
+        payload.session.access_token,
+        payload.session.refresh_token
+      );
+    } catch {
+      // Non-fatal: HttpOnly cookies remain refreshed even if browser Realtime hydration fails
+    }
+  }
+  return payload;
 }
