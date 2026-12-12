@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
   ShieldAlert,
 } from 'lucide-react';
+import { getSupabaseBrowserClient } from '../../../lib/supabaseClient';
 import {
   authFetch,
   fetchCurrentOfficial,
@@ -110,6 +111,61 @@ export default function OpsHospitalAdminPage() {
     return computeStalenessPenalty(hospital.status_updated_at, Date.now());
   }, [hospital]);
 
+  const isDirty = useMemo(() => {
+    if (!hospital) return false;
+    return (
+      erLoad !== hospital.sim_er_load_pct ||
+      icuBeds !== hospital.sim_icu_beds_available ||
+      capabilities.ct_scan !== hospital.sim_capabilities.ct_scan ||
+      capabilities.neurosurgery !== hospital.sim_capabilities.neurosurgery ||
+      capabilities.blood_bank !== hospital.sim_capabilities.blood_bank ||
+      capabilities.ot_24x7 !== hospital.sim_capabilities.ot_24x7
+    );
+  }, [hospital, erLoad, icuBeds, capabilities]);
+
+  const isDirtyRef = useRef(false);
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
+  // Realtime sync for this hospital row (only overwrites local controls when form is clean)
+  useEffect(() => {
+    if (!profile || profile.role !== 'hospital_admin' || !hospital?.id) return;
+    let supabase;
+    try {
+      supabase = getSupabaseBrowserClient();
+    } catch {
+      return;
+    }
+    const hospitalId = hospital.id;
+    const channel = supabase
+      .channel(`ops-hospital-${hospitalId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'hospitals',
+          filter: `id=eq.${hospitalId}`,
+        },
+        (payload) => {
+          const row = payload.new as HospitalRow;
+          if (!row || row.id !== hospitalId) return;
+          setHospital(row);
+          if (!isDirtyRef.current) {
+            setErLoad(row.sim_er_load_pct);
+            setIcuBeds(row.sim_icu_beds_available);
+            setCapabilities(row.sim_capabilities);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile, hospital?.id]);
+
   async function patchHospital(body: Record<string, unknown>, successMsg: string) {
     if (!hospital) return;
     setSaving(true);
@@ -186,6 +242,11 @@ export default function OpsHospitalAdminPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold text-slate-950">{hospital.name}</h2>
               <SimulatedBadge label="SIMULATED readiness data" />
+              {isDirty && (
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                  Unsaved changes
+                </span>
+              )}
             </div>
             <p className="mt-0.5 text-sm text-slate-500">{hospital.address}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -327,10 +388,18 @@ export default function OpsHospitalAdminPage() {
                   'SIMULATED capacity & capability toggles pushed to 108 Dispatch via Realtime.'
                 )
               }
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
+              className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-bold text-white transition-colors disabled:opacity-60 ${
+                isDirty
+                  ? 'bg-amber-600 ring-2 ring-amber-300 hover:bg-amber-700'
+                  : 'bg-slate-900 hover:bg-slate-800'
+              }`}
             >
               <CheckCircle2 className="h-4 w-4" />
-              {saving ? 'Saving...' : 'Save Status & Push to 108 Dispatch'}
+              {saving
+                ? 'Saving...'
+                : isDirty
+                  ? 'Save Unsaved Changes & Push to 108 Dispatch'
+                  : 'Save Status & Push to 108 Dispatch'}
             </button>
           </section>
 

@@ -106,12 +106,15 @@ export async function POST(request: Request) {
         ? Math.round(body.etaMinutes * 10) / 10
         : selectedEval?.travelEtaMin ?? 12;
 
+    const dispatchedAtIso = new Date().toISOString();
+
     const mockPacket: MockHandoverPacket = {
       disclaimer:
         'PM-RAHAT-STYLE MOCK HANDOVER PACKET FOR PROTOTYPE DEMO — NOT CONNECTED TO OFFICIAL e-DAR OR NHA SYSTEMS.',
       packet_version: 'PM_RAHAT_MOCK_V1',
       incident_code: typedIncident.incident_code,
       crash_timestamp_utc: typedIncident.created_at,
+      dispatched_at: dispatchedAtIso,
       crash_coordinates: {
         lat: typedIncident.crash_lat,
         lng: typedIncident.crash_lng,
@@ -130,6 +133,10 @@ export async function POST(request: Request) {
         code: targetHospital.code,
         name: targetHospital.name,
         sim_trauma_level: targetHospital.sim_trauma_level,
+        effective_trauma_level:
+          selectedEval?.effectiveTraumaLevel ?? targetHospital.sim_trauma_level,
+        capability_downgraded: selectedEval?.capabilityDowngraded ?? false,
+        missing_critical_assets: selectedEval?.missingCriticalAssets ?? [],
         sim_pm_rahat_status: targetHospital.sim_pm_rahat_status,
         status_label: 'SIMULATED',
       },

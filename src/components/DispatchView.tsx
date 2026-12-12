@@ -97,6 +97,8 @@ interface DispatchViewProps {
   }) => Promise<void>;
   onUpdateHospitalLoad?: (hospitalId: string, loadPct: number, icuBeds: number) => Promise<void>;
   allowDemoLoadSliders?: boolean;
+  activeTrafficRegime?: TrafficRegime;
+  onTrafficRegimeChange?: (regime: TrafficRegime) => void;
 }
 
 export function DispatchView({
@@ -108,8 +110,12 @@ export function DispatchView({
   onConfirmDispatch,
   onUpdateHospitalLoad,
   allowDemoLoadSliders = false,
+  activeTrafficRegime,
+  onTrafficRegimeChange,
 }: DispatchViewProps) {
-  const [trafficRegime, setTrafficRegime] = useState<TrafficRegime>('MODERATE');
+  const [internalTrafficRegime, setInternalTrafficRegime] = useState<TrafficRegime>('MODERATE');
+  const trafficRegime = activeTrafficRegime ?? internalTrafficRegime;
+  const setTrafficRegime = onTrafficRegimeChange ?? setInternalTrafficRegime;
   const [dispatchingId, setDispatchingId] = useState<string | null>(null);
   const [updatingHospId, setUpdatingHospId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
