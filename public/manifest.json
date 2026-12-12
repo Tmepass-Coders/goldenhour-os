@@ -1,0 +1,16 @@
+{
+  "name": "GoldenHour OS",
+  "short_name": "GoldenHour",
+  "description": "Capability-weighted trauma routing, offline SMS fallback, and PM-RAHAT-style mock handover PoC.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
