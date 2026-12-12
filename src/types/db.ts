@@ -77,7 +77,7 @@ export interface IncidentReportRow {
   reporter_token: string;
   client_offline_id: string | null;
   source_mode: 'public_report' | 'emt_live' | 'simulated_crash' | 'offline_sync' | 'sms_fallback';
-  language: 'en' | 'kn';
+  language: 'en' | 'kn' | 'hi';
   crash_lat: number;
   crash_lng: number;
   location_label: string;

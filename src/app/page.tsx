@@ -87,7 +87,7 @@ export default function HomeGatewayPage() {
             </div>
 
             <p className="mt-4 text-sm text-slate-300">
-              Public reporting needs no login • Zero personal data • English &amp; ಕನ್ನಡ
+              Public reporting needs no login • Zero personal data • EN / ಕನ್ನಡ / हिन्दी
             </p>
           </div>
         </div>

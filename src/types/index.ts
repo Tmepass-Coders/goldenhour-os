@@ -20,7 +20,7 @@ export type CrashMechanism =
   | 'EJECTION_OR_ROLLOVER';
 
 export type OfficialRole = 'dispatch' | 'er_desk' | 'hospital_admin';
-export type ReportLanguage = 'en' | 'kn';
+export type ReportLanguage = 'en' | 'kn' | 'hi';
 export type FreshnessStatus = 'FRESH' | 'STALE' | 'CRITICAL_STALE';
 
 export interface HospitalCapabilities {
