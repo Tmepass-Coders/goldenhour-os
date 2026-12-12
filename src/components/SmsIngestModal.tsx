@@ -86,24 +86,22 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
       aria-label="Inbound 2G SMS Decoder"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
     >
-      <div className="w-full max-w-xl rounded-lg border border-slate-300 bg-white p-5 shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-2">
-            <MessageSquareWarning className="h-5 w-5 text-slate-900" />
+      <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <MessageSquareWarning className="h-5 w-5 text-slate-800" />
             <div>
-              <h2 className="text-base font-bold text-slate-950">
-                Inbound 2G SMS Fallback Decoder
-              </h2>
-              <p className="text-xs text-slate-600">
-                Paste a compact <code className="font-mono">GH1|...</code> SMS from an offline
-                bystander or rural EMT to decode, merge/escalate, and route.
+              <h2 className="text-sm font-bold text-slate-950">Inbound 2G SMS Fallback Decoder</h2>
+              <p className="text-xs text-slate-500">
+                Decode a compact <code className="font-mono">GH1|...</code> SMS into live ETDC
+                routing.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -113,8 +111,8 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
         <div className="mt-4 space-y-3">
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="sms-input" className="text-xs font-bold uppercase text-slate-800">
-                Raw GSM-7 SMS Payload
+              <label htmlFor="sms-input" className="text-xs font-semibold text-slate-700">
+                Raw GSM-7 SMS String
               </label>
               <button
                 type="button"
@@ -123,7 +121,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                   setLocationLabel('SH-9 Rural Stretch near Doddaballapur (2G SMS)');
                   setSubmitError(null);
                 }}
-                className="text-xs font-semibold text-emerald-800 underline hover:text-emerald-950"
+                className="text-xs font-semibold text-emerald-700 underline hover:text-emerald-900"
               >
                 Load Sample Rural SMS
               </button>
@@ -137,50 +135,51 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                 setSubmitError(null);
               }}
               placeholder="GH1|OFF-1234|13.2620,77.5420|L1|PCC2|NONE"
-              className="w-full rounded-md border border-slate-300 bg-slate-50 p-2.5 font-mono text-xs text-slate-950"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 font-mono text-xs text-slate-950"
             />
           </div>
 
-          {/* Live Decode Preview */}
           {parsed.ok && (
-            <div className="rounded-md border border-emerald-700 bg-emerald-50 p-3 text-xs">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 font-bold text-emerald-950">
-                  <CheckCircle2 className="h-4 w-4" /> Valid GH1 Payload Decoded
+                <span className="inline-flex items-center gap-1 font-bold text-emerald-900">
+                  <CheckCircle2 className="h-4 w-4" /> Valid GH1 Payload
                 </span>
                 <span
-                  className={`rounded px-2 py-0.5 font-mono font-bold ${
+                  className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
                     parsed.triage.level === 'L1'
                       ? 'bg-red-700 text-white'
                       : parsed.triage.level === 'L2'
-                        ? 'bg-amber-200 text-amber-950'
-                        : 'bg-emerald-200 text-emerald-950'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-emerald-700 text-white'
                   }`}
                 >
-                  Recomputed: {parsed.triage.level} (Score {parsed.triage.score})
+                  {parsed.triage.level} • Score {parsed.triage.score}
                 </span>
               </div>
-              <dl className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-800">
+              <dl className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-700">
                 <div>
                   <dt className="text-slate-500">Coordinates</dt>
-                  <dd className="font-mono font-semibold">
+                  <dd className="font-mono font-semibold text-slate-900">
                     {parsed.decoded.lat.toFixed(4)}, {parsed.decoded.lng.toFixed(4)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">SMS Tag / Ref</dt>
-                  <dd className="font-mono font-semibold">{parsed.decoded.incidentCode}</dd>
+                  <dt className="text-slate-500">Reference</dt>
+                  <dd className="font-mono font-semibold text-slate-900">
+                    {parsed.decoded.incidentCode}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Flags (AVPU / Bleed / Airway)</dt>
-                  <dd className="font-mono font-semibold">
+                  <dt className="text-slate-500">AVPU / Bleed / Airway</dt>
+                  <dd className="font-mono font-semibold text-slate-900">
                     {parsed.decoded.triageInput.avpu} / {parsed.decoded.triageInput.bleeding} /{' '}
                     {parsed.decoded.triageInput.airway}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-slate-500">Mechanism</dt>
-                  <dd className="font-mono font-semibold">
+                  <dd className="font-mono font-semibold text-slate-900">
                     {parsed.decoded.triageInput.mechanism}
                   </dd>
                 </div>
@@ -189,16 +188,16 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
           )}
 
           {!parsed.ok && parsed.error && (
-            <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
               Decode Error: {parsed.error}
             </div>
           )}
 
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="sms-location-label"
-                className="mb-1 block text-xs font-bold uppercase text-slate-700"
+                className="mb-1 block text-xs font-semibold text-slate-700"
               >
                 Optional Location Note
               </label>
@@ -208,22 +207,19 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                 value={locationLabel}
                 onChange={(e) => setLocationLabel(e.target.value)}
                 placeholder="e.g. Doddaballapur SH-9 KM 14"
-                className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-950"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-950"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="sms-traffic"
-                className="mb-1 block text-xs font-bold uppercase text-slate-700"
-              >
+              <label htmlFor="sms-traffic" className="mb-1 block text-xs font-semibold text-slate-700">
                 Traffic Assumption
               </label>
               <select
                 id="sms-traffic"
                 value={trafficRegime}
                 onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-950"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950"
               >
                 <option value="FREE_FLOW">Free Flow (1.0x)</option>
                 <option value="MODERATE">Moderate (1.25x)</option>
@@ -233,16 +229,16 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
           </div>
 
           {submitError && (
-            <div className="rounded-md border border-red-700 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
               {submitError}
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -250,10 +246,10 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
               type="button"
               disabled={!parsed.ok || submitting}
               onClick={handleIngest}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              {submitting ? 'Ingesting & Routing...' : 'Ingest Into 108 Dispatch'}
+              {submitting ? 'Ingesting...' : 'Ingest Into 108 Dispatch'}
             </button>
           </div>
         </div>

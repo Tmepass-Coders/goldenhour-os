@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { Lock } from 'lucide-react';
 import { getSupabaseBrowserClient } from '../../../lib/supabaseClient';
 import {
   authFetch,
@@ -49,7 +50,6 @@ export default function OpsErPage() {
         return;
       }
 
-      // RLS automatically filters these queries strictly to me.profile.hospital_id
       const supabase = getSupabaseBrowserClient();
       const [handRes, incRes] = await Promise.all([
         supabase.from('handovers').select('*').order('updated_at', { ascending: false }).limit(25),
@@ -72,7 +72,6 @@ export default function OpsErPage() {
     loadWorkspace();
   }, [loadWorkspace]);
 
-  // Authenticated Realtime sync (RLS-scoped to this ER's hospital_id)
   useEffect(() => {
     if (!profile || profile.role !== 'er_desk') return;
     let supabase;
@@ -140,8 +139,8 @@ export default function OpsErPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs font-medium text-slate-600">
-        Verifying ER Desk JWT and loading hospital-scoped handovers...
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs font-medium text-slate-500">
+        Loading Receiving ER Desk...
       </div>
     );
   }
@@ -151,12 +150,12 @@ export default function OpsErPage() {
       <div className="min-h-screen bg-slate-50">
         <OpsHeader profile={profile} hospital={ownHospital} />
         <main className="mx-auto max-w-xl px-4 py-12">
-          <div className="rounded-lg border border-red-300 bg-white p-6 text-center">
+          <div className="rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
             <h2 className="text-base font-bold text-red-900">Role Access Restricted</h2>
-            <p className="mt-2 text-xs text-slate-700">{roleError}</p>
+            <p className="mt-2 text-xs text-slate-600">{roleError}</p>
             <Link
               href={getRoleHomePath(profile.role)}
-              className="mt-4 inline-block rounded-md bg-slate-950 px-4 py-2 text-xs font-bold text-white"
+              className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white"
             >
               Go to Your Workspace
             </Link>
@@ -171,16 +170,20 @@ export default function OpsErPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <OpsHeader profile={profile} hospital={ownHospital} />
-      <main className="mx-auto max-w-7xl px-4 py-5">
+      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 lg:px-6">
         {globalError && (
-          <div className="mb-4 rounded-md border border-red-700 bg-red-50 px-4 py-3 text-xs font-semibold text-red-900">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-900">
             {globalError}
           </div>
         )}
 
-        <div className="mb-4 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-xs text-slate-700">
-          <strong>Hospital Isolation Enforced (RLS):</strong> Showing only incoming handovers
-          explicitly dispatched to <strong>{ownHospital?.name ?? 'your hospital'}</strong>.
+        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+          <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+          <span>
+            <strong className="text-slate-900">Hospital Isolation Active (RLS):</strong> Showing
+            only handovers dispatched to{' '}
+            <strong className="text-slate-900">{ownHospital?.name ?? 'your hospital'}</strong>.
+          </span>
         </div>
 
         <ErDeskView

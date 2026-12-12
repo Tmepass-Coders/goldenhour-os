@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Activity, ArrowLeft, Lock } from 'lucide-react';
 import { JudgeDemoBar } from '../../../components/JudgeDemoBar';
+import { SimulatedBadge } from '../../../components/SimulatedBadge';
 import { getRoleHomePath, loginWithCredentials } from '../../../lib/authClient';
 
 function LoginFormContent() {
@@ -37,21 +38,21 @@ function LoginFormContent() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-slate-950 text-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white">
               <Activity className="h-4 w-4" />
             </div>
             <div>
               <h1 className="text-sm font-bold text-slate-950">GoldenHour OS — Officials Login</h1>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-slate-500">
                 108 Dispatch • Receiving ER Desk • Hospital Admin
               </p>
             </div>
           </div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Home
           </Link>
@@ -61,15 +62,18 @@ function LoginFormContent() {
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <JudgeDemoBar />
 
-        <section className="rounded-lg border border-slate-300 bg-white p-6">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
-            <Lock className="h-4 w-4 text-slate-800" />
-            <h2 className="text-base font-bold text-slate-950">Official Account Sign In</h2>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 text-slate-700" />
+              <h2 className="text-sm font-bold text-slate-950">Official Email &amp; Password</h2>
+            </div>
+            <SimulatedBadge label="Prototype RBAC only" />
           </div>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             <div>
-              <label htmlFor="email" className="block text-xs font-bold uppercase text-slate-700">
+              <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
                 Official Email
               </label>
               <input
@@ -79,16 +83,13 @@ function LoginFormContent() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="operator@108.karnataka.gov.in"
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                placeholder="operator@108.example.in"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="password"
-                className="block text-xs font-bold uppercase text-slate-700"
-              >
+              <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
                 Password
               </label>
               <input
@@ -98,12 +99,12 @@ function LoginFormContent() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-950"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950"
               />
             </div>
 
             {error && (
-              <div className="rounded-md border border-red-700 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
                 {error}
               </div>
             )}
@@ -111,7 +112,7 @@ function LoginFormContent() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-md bg-slate-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
             >
               {submitting ? 'Verifying Credentials...' : 'Sign In'}
             </button>
@@ -126,7 +127,7 @@ export default function OpsLoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs text-slate-600">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs text-slate-500">
           Loading Officials Login...
         </div>
       }

@@ -5,8 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Languages,
   MapPin,
@@ -48,6 +51,7 @@ interface ScopedReceipt {
 }
 
 const RECEIPT_STORAGE_KEY = 'goldenhour_public_receipt_v2';
+const TOTAL_STEPS = 5;
 
 const CORRIDOR_LANDMARKS = [
   { label: 'Avalahalli Main Rd / Yelahanka Link', lat: 13.1365, lng: 77.5646 },
@@ -57,10 +61,57 @@ const CORRIDOR_LANDMARKS = [
   { label: 'SH-9 Rural Stretch near Doddaballapur (Weak Signal)', lat: 13.262, lng: 77.542 },
 ];
 
+const WIZARD_LABELS: Record<
+  ReportLanguage,
+  {
+    stepOf: (s: number) => string;
+    back: string;
+    next: string;
+    stepNames: [string, string, string, string, string];
+    backupDrawer: string;
+    summaryHeading: string;
+    headerSub: string;
+    statusSteps: Array<{ key: ScopedReceipt['incidentStatus']; label: string }>;
+  }
+> = {
+  en: {
+    stepOf: (s) => `Step ${s} of ${TOTAL_STEPS}`,
+    back: 'Back',
+    next: 'Continue',
+    stepNames: ['Awake', 'Bleeding', 'Breathing', 'Crash Type', 'Location'],
+    backupDrawer: '2G SMS Backup & Offline Queue',
+    summaryHeading: 'Review Before Sending',
+    headerSub: 'Zero PII • No login required',
+    statusSteps: [
+      { key: 'triaged', label: 'Received' },
+      { key: 'dispatched', label: 'Assigned' },
+      { key: 'en_route', label: 'En Route' },
+      { key: 'handed_over', label: 'At ER' },
+    ],
+  },
+  kn: {
+    stepOf: (s) => `ಹಂತ ${s} / ${TOTAL_STEPS}`,
+    back: 'ಹಿಂದೆ',
+    next: 'ಮುಂದೆ',
+    stepNames: ['ಎಚ್ಚರ', 'ರಕ್ತಸ್ರಾವ', 'ಉಸಿರಾಟ', 'ಅಪಘಾತ', 'ಸ್ಥಳ'],
+    backupDrawer: '2G SMS ಬ್ಯಾಕಪ್ ಮತ್ತು ಆಫ್‌ಲೈನ್ ಕ್ಯೂ',
+    summaryHeading: 'ಕಳುಹಿಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ',
+    headerSub: 'ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ಇಲ್ಲ • ಲಾಗಿನ್ ಇಲ್ಲ',
+    statusSteps: [
+      { key: 'triaged', label: 'ಸ್ವೀಕೃತ' },
+      { key: 'dispatched', label: 'ನಿಗದಿತ' },
+      { key: 'en_route', label: 'ಮಾರ್ಗದಲ್ಲಿ' },
+      { key: 'handed_over', label: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ' },
+    ],
+  },
+};
+
 export default function PublicReporterPage() {
   const [lang, setLang] = useState<ReportLanguage>('en');
   const t = REPORT_STRINGS[lang];
+  const w = WIZARD_LABELS[lang];
 
+  const [step, setStep] = useState<number>(1);
   const [avpu, setAvpu] = useState<AvpuState>('A');
   const [bleeding, setBleeding] = useState<BleedingState>('NONE');
   const [airway, setAirway] = useState<AirwayState>('CLEAR');
@@ -74,6 +125,7 @@ export default function PublicReporterPage() {
   const [simulatedOffline, setSimulatedOffline] = useState(false);
   const [pendingQueue, setPendingQueue] = useState<QueuedIncidentItem[]>([]);
   const [flushingQueue, setFlushingQueue] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -90,7 +142,6 @@ export default function PublicReporterPage() {
     [avpu, bleeding, airway, mechanism]
   );
 
-  // Deterministic preview computed 100% locally (works offline, zero LLM)
   const triagePreview = useMemo(() => evaluateTriage(triageInput), [triageInput]);
 
   const smsString = useMemo(
@@ -167,7 +218,7 @@ export default function PublicReporterPage() {
         }
       }
     } catch {
-      // ignore malformed local storage
+      // ignore malformed storage
     }
 
     setBrowserOffline(!navigator.onLine);
@@ -274,6 +325,7 @@ export default function PublicReporterPage() {
     if (isOfflineEffective) {
       offlineQueue.enqueue(offlinePayload);
       refreshQueueState();
+      setBackupOpen(true);
       setFeedback({ type: 'ok', text: t.offlineBannerBody });
       return;
     }
@@ -302,10 +354,10 @@ export default function PublicReporterPage() {
         saveReceiptLocally(data.receipt as ScopedReceipt);
       }
     } catch (err) {
-      // Automatic fallback to offline queue if network failed mid-submit
       if (err instanceof TypeError) {
         offlineQueue.enqueue(offlinePayload);
         refreshQueueState();
+        setBackupOpen(true);
         setFeedback({ type: 'err', text: t.offlineBannerBody });
       } else {
         setFeedback({
@@ -318,34 +370,50 @@ export default function PublicReporterPage() {
     }
   }
 
+  const levelPillStyle =
+    triagePreview.level === 'L1'
+      ? 'bg-red-700 text-white'
+      : triagePreview.level === 'L2'
+        ? 'bg-amber-600 text-white'
+        : 'bg-emerald-700 text-white';
+
+  const statusOrder: ScopedReceipt['incidentStatus'][] = [
+    'triaged',
+    'dispatched',
+    'en_route',
+    'handed_over',
+  ];
+  const currentStatusIndex = activeReceipt
+    ? statusOrder.indexOf(activeReceipt.incidentStatus)
+    : 0;
+
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Compact Clinical Mobile-First Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-red-700 text-white">
+      {/* Compact Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-700 text-white">
               <Activity className="h-4 w-4" />
             </div>
             <div>
               <h1 className="text-sm font-bold text-slate-950">{t.appTitle}</h1>
-              <p className="text-[11px] text-slate-600">{t.subtitle}</p>
+              <p className="text-[11px] text-slate-500">{w.headerSub}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* English / Kannada Toggle */}
+          <div className="flex items-center gap-1.5">
             <div
               role="group"
               aria-label="Language Switcher"
-              className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 p-0.5 text-xs font-bold"
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold"
             >
-              <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-600" />
+              <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`rounded px-2 py-1 ${
-                  lang === 'en' ? 'bg-slate-950 text-white' : 'text-slate-700'
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  lang === 'en' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 EN
@@ -353,8 +421,8 @@ export default function PublicReporterPage() {
               <button
                 type="button"
                 onClick={() => setLang('kn')}
-                className={`rounded px-2 py-1 ${
-                  lang === 'kn' ? 'bg-slate-950 text-white' : 'text-slate-700'
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  lang === 'kn' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 ಕನ್ನಡ
@@ -363,17 +431,19 @@ export default function PublicReporterPage() {
 
             <button
               type="button"
+              aria-label={isOfflineEffective ? t.toggleOfflineSim : t.toggleOfflineOnline}
               onClick={() => {
                 const next = !simulatedOffline;
                 setSimulatedOffline(next);
+                if (next) setBackupOpen(true);
                 if (!next && !browserOffline) {
                   setTimeout(() => flushOfflineQueue(), 120);
                 }
               }}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-bold ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
                 isOfflineEffective
-                  ? 'border-red-700 bg-red-50 text-red-900'
-                  : 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                  ? 'border-red-300 bg-red-50 text-red-900'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
               }`}
             >
               {isOfflineEffective ? (
@@ -381,401 +451,609 @@ export default function PublicReporterPage() {
               ) : (
                 <Wifi className="h-3.5 w-3.5" />
               )}
-              {isOfflineEffective ? t.toggleOfflineSim : t.toggleOfflineOnline}
+              <span className="hidden sm:inline">
+                {isOfflineEffective ? t.toggleOfflineSim : t.toggleOfflineOnline}
+              </span>
             </button>
 
             <Link
               href="/"
-              className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              aria-label={t.homeLink}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> {t.homeLink}
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t.homeLink}</span>
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
-        {/* Zero-PII Banner */}
-        <div className="flex items-start gap-2.5 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wide">
-              {t.privacyBadge}
-            </span>
-            <p className="mt-0.5">{t.privacyNote}</p>
+      <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
+        {/* Offline Banner */}
+        {isOfflineEffective && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-950">
+            <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+            <div>
+              <p className="font-bold">{t.offlineBannerTitle}</p>
+              <p className="mt-0.5 text-red-900/90">{t.offlineBannerBody}</p>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Scoped Status Receipt (Shown after submit; private to this device's secret token) */}
-        {activeReceipt && (
-          <section className="rounded-lg border-2 border-emerald-700 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-                <h2 className="text-base font-bold text-slate-950">{t.receiptTitle}</h2>
+        {/* VIEW A: PRIVATE SCOPED RECEIPT SCREEN (Clean, focused post-submit view) */}
+        {activeReceipt ? (
+          <section className="space-y-5 rounded-xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-950">{t.receiptTitle}</h2>
+                  <p className="font-mono text-xs text-slate-500">
+                    {t.receiptReportCode}:{' '}
+                    <strong className="text-slate-900">{activeReceipt.reportCode}</strong>
+                  </p>
+                </div>
               </div>
+
               <button
                 type="button"
                 disabled={refreshingReceipt || isOfflineEffective}
                 onClick={handleRefreshReceipt}
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshingReceipt ? 'animate-spin' : ''}`} />
                 {t.receiptRefreshBtn}
               </button>
             </div>
 
-            <dl className="mt-3 grid gap-3 sm:grid-cols-3 text-xs">
-              <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
-                <dt className="text-slate-500">{t.receiptReportCode}</dt>
-                <dd className="mt-0.5 font-mono text-sm font-bold text-slate-950">
-                  {activeReceipt.reportCode}
-                </dd>
-              </div>
-              <div className="rounded border border-slate-200 bg-slate-50 p-2.5 sm:col-span-2">
-                <dt className="text-slate-500">{t.receiptStatus}</dt>
-                <dd className="mt-0.5 font-bold text-emerald-900">
-                  {t.statusLabels[activeReceipt.incidentStatus]}
-                </dd>
-              </div>
-            </dl>
+            {/* Live Dispatch Progress Stepper */}
+            <div>
+              <p className="text-xs font-semibold text-slate-500">{t.receiptStatus}</p>
+              <p className="mt-1 text-sm font-bold text-emerald-900">
+                {t.statusLabels[activeReceipt.incidentStatus]}
+              </p>
+              <ol className="mt-3 grid grid-cols-4 gap-2">
+                {w.statusSteps.map((st, idx) => {
+                  const done = idx <= currentStatusIndex;
+                  return (
+                    <li key={st.key} className="space-y-1.5">
+                      <div
+                        className={`h-2 rounded-full ${done ? 'bg-emerald-600' : 'bg-slate-200'}`}
+                      />
+                      <span
+                        className={`block text-[11px] font-semibold ${
+                          done ? 'text-slate-900' : 'text-slate-400'
+                        }`}
+                      >
+                        {st.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
 
             {(activeReceipt.mergedIntoExisting || activeReceipt.triggeredEscalation) && (
-              <div className="mt-3 space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-950">
                 {activeReceipt.mergedIntoExisting && (
                   <p>
-                    • {t.receiptMergedNote} ({activeReceipt.reportCount} total scene reports)
+                    • {t.receiptMergedNote} ({activeReceipt.reportCount} scene reports combined)
                   </p>
                 )}
                 {activeReceipt.triggeredEscalation && <p>• {t.receiptEscalatedNote}</p>}
               </div>
             )}
 
-            <p className="mt-3 text-[11px] text-slate-600">{t.receiptPrivacyNote}</p>
-
-            {/* Scene Safety Guidance */}
-            <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3">
-              <h3 className="text-xs font-bold uppercase text-slate-900">{t.safetyTitle}</h3>
-              <ul className="mt-2 space-y-1 text-xs text-slate-700">
+            {/* Basic Non-Diagnostic Scene Safety Guidance */}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                {t.safetyTitle}
+              </h3>
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700">
                 {t.safetyTips.map((tip) => (
                   <li key={tip}>• {tip}</li>
                 ))}
               </ul>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <p className="max-w-sm text-[11px] text-slate-500">{t.receiptPrivacyNote}</p>
               <button
                 type="button"
                 onClick={() => {
                   setActiveReceipt(null);
+                  setStep(1);
                   try {
                     window.localStorage.removeItem(RECEIPT_STORAGE_KEY);
                   } catch {
                     // ignore
                   }
                 }}
-                className="rounded-md border border-slate-900 bg-white px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-slate-100"
+                className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
               >
                 {t.receiptNewReportBtn}
               </button>
             </div>
           </section>
-        )}
+        ) : (
+          /* VIEW B: ONE-QUESTION-PER-STEP MOBILE WIZARD */
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            {/* Step Progress Indicator */}
+            <div className="mb-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="whitespace-nowrap font-mono font-bold text-slate-900">
+                  {w.stepOf(step)}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  {t.privacyBadge}
+                </span>
+              </div>
 
-        {/* Offline Banner */}
-        {isOfflineEffective && (
-          <div className="flex items-start gap-2.5 rounded-md border border-red-300 bg-red-50 p-3 text-xs text-red-900">
-            <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <p className="font-bold">{t.offlineBannerTitle}</p>
-              <p className="mt-0.5">{t.offlineBannerBody}</p>
+              <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                {w.stepNames.map((label, idx) => {
+                  const sNum = idx + 1;
+                  const active = sNum === step;
+                  const complete = sNum < step;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setStep(sNum)}
+                      className="group text-left"
+                    >
+                      <div
+                        className={`h-2 rounded-full transition-colors ${
+                          active
+                            ? 'bg-red-700'
+                            : complete
+                              ? 'bg-slate-900'
+                              : 'bg-slate-200 group-hover:bg-slate-300'
+                        }`}
+                      />
+                      <span
+                        className={`mt-1 block truncate text-[10px] font-semibold ${
+                          active ? 'text-red-800' : complete ? 'text-slate-800' : 'text-slate-400'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )}
 
-        {/* Plain-Language Triage Form (Mapped to Deterministic Triage Engine) */}
-        <section className="space-y-5 rounded-lg border border-slate-300 bg-white p-4 sm:p-6">
-          {/* 1. Consciousness (AVPU) */}
-          <fieldset>
-            <legend className="text-sm font-bold text-slate-950">{t.step1Title}</legend>
-            <p className="mb-2.5 text-xs text-slate-600">{t.step1Hint}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(['A', 'V', 'P', 'U'] as AvpuState[]).map((val) => {
-                const opt = t.avpuOptions[val];
-                const severe = val === 'P' || val === 'U';
-                return (
+            {/* STEP 1: Consciousness (AVPU) */}
+            {step === 1 && (
+              <fieldset className="space-y-3">
+                <legend className="text-lg font-bold text-slate-950">{t.step1Title}</legend>
+                <p className="text-xs text-slate-600">{t.step1Hint}</p>
+                <div className="grid gap-2.5 pt-1">
+                  {(['A', 'V', 'P', 'U'] as AvpuState[]).map((val) => {
+                    const opt = t.avpuOptions[val];
+                    const severe = val === 'P' || val === 'U';
+                    const selected = avpu === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setAvpu(val);
+                          setStep(2);
+                        }}
+                        className={`flex min-h-[68px] w-full items-center justify-between rounded-xl border-2 px-4 py-3.5 text-left transition-colors ${
+                          selected
+                            ? severe
+                              ? 'border-red-700 bg-red-700 text-white'
+                              : 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-sm font-bold sm:text-base">{opt.title}</div>
+                          <div
+                            className={`mt-0.5 text-xs ${
+                              selected ? 'text-white/85' : 'text-slate-600'
+                            }`}
+                          >
+                            {opt.desc}
+                          </div>
+                        </div>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 ${
+                            selected ? 'text-white' : 'text-slate-400'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {/* STEP 2: Bleeding */}
+            {step === 2 && (
+              <fieldset className="space-y-3">
+                <legend className="text-lg font-bold text-slate-950">{t.step2Title}</legend>
+                <div className="grid gap-2.5 pt-1">
+                  {(['NONE', 'CONTROLLED', 'SEVERE_UNCONTROLLED'] as BleedingState[]).map((val) => {
+                    const opt = t.bleedingOptions[val];
+                    const selected = bleeding === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setBleeding(val);
+                          setStep(3);
+                        }}
+                        className={`flex min-h-[68px] w-full items-center justify-between rounded-xl border-2 px-4 py-3.5 text-left transition-colors ${
+                          selected
+                            ? val === 'SEVERE_UNCONTROLLED'
+                              ? 'border-red-700 bg-red-700 text-white'
+                              : 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-sm font-bold sm:text-base">{opt.title}</div>
+                          <div
+                            className={`mt-0.5 text-xs ${
+                              selected ? 'text-white/85' : 'text-slate-600'
+                            }`}
+                          >
+                            {opt.desc}
+                          </div>
+                        </div>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 ${
+                            selected ? 'text-white' : 'text-slate-400'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {/* STEP 3: Breathing / Airway */}
+            {step === 3 && (
+              <fieldset className="space-y-3">
+                <legend className="text-lg font-bold text-slate-950">{t.step3Title}</legend>
+                <div className="grid gap-2.5 pt-1">
+                  {(['CLEAR', 'COMPROMISED', 'OBSTRUCTED'] as AirwayState[]).map((val) => {
+                    const opt = t.airwayOptions[val];
+                    const selected = airway === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setAirway(val);
+                          setStep(4);
+                        }}
+                        className={`flex min-h-[68px] w-full items-center justify-between rounded-xl border-2 px-4 py-3.5 text-left transition-colors ${
+                          selected
+                            ? val !== 'CLEAR'
+                              ? 'border-red-700 bg-red-700 text-white'
+                              : 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-sm font-bold sm:text-base">{opt.title}</div>
+                          <div
+                            className={`mt-0.5 text-xs ${
+                              selected ? 'text-white/85' : 'text-slate-600'
+                            }`}
+                          >
+                            {opt.desc}
+                          </div>
+                        </div>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 ${
+                            selected ? 'text-white' : 'text-slate-400'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {/* STEP 4: Crash Mechanism */}
+            {step === 4 && (
+              <fieldset className="space-y-3">
+                <legend className="text-lg font-bold text-slate-950">{t.step4Title}</legend>
+                <div className="grid gap-2.5 pt-1">
+                  {(
+                    [
+                      'LOW_SPEED_FALL',
+                      'TWO_WHEELER_MODERATE',
+                      'HIGH_SPEED_COLLISION',
+                      'PEDESTRIAN_STRUCK',
+                      'EJECTION_OR_ROLLOVER',
+                    ] as CrashMechanism[]
+                  ).map((val) => {
+                    const selected = mechanism === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => {
+                          setMechanism(val);
+                          setStep(5);
+                        }}
+                        className={`flex min-h-[58px] w-full items-center justify-between rounded-xl border-2 px-4 py-3 text-left text-sm font-bold transition-colors ${
+                          selected
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span>{t.mechanismOptions[val]}</span>
+                        <ArrowRight
+                          className={`h-4 w-4 shrink-0 ${
+                            selected ? 'text-white' : 'text-slate-400'
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {/* STEP 5: Crash Location & Submit */}
+            {step === 5 && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-slate-950">{t.step5Title}</h2>
                   <button
-                    key={val}
                     type="button"
-                    onClick={() => setAvpu(val)}
-                    className={`rounded-md border p-3.5 text-left transition-colors ${
-                      avpu === val
-                        ? severe
-                          ? 'border-red-900 bg-red-700 text-white'
-                          : 'border-slate-950 bg-slate-950 text-white'
-                        : 'border-slate-300 bg-white text-slate-950 hover:bg-slate-50'
+                    onClick={handleUseGps}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-red-700" /> {t.useGpsBtn}
+                  </button>
+                </div>
+
+                {/* Quick-Tap Corridor Landmarks */}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {CORRIDOR_LANDMARKS.map((lm) => {
+                    const active = crashLat === lm.lat && crashLng === lm.lng;
+                    return (
+                      <button
+                        key={lm.label}
+                        type="button"
+                        onClick={() => {
+                          setCrashLat(lm.lat);
+                          setCrashLng(lm.lng);
+                          setLocationLabel(lm.label);
+                        }}
+                        className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                          active
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
+                        }`}
+                      >
+                        {lm.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="pub-location-text"
+                      className="mb-1 block text-xs font-semibold text-slate-700"
+                    >
+                      {t.locationPlaceholder}
+                    </label>
+                    <input
+                      id="pub-location-text"
+                      type="text"
+                      value={locationLabel}
+                      onChange={(e) => setLocationLabel(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="pub-traffic"
+                      className="mb-1 block text-xs font-semibold text-slate-700"
+                    >
+                      {t.trafficLabel}
+                    </label>
+                    <select
+                      id="pub-traffic"
+                      value={trafficRegime}
+                      onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-950"
+                    >
+                      {(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION'] as TrafficRegime[]).map(
+                        (tr) => (
+                          <option key={tr} value={tr}>
+                            {t.trafficOptions[tr]}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Compact Pre-Send Summary Strip */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800">{w.summaryHeading}</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${levelPillStyle}`}
+                    >
+                      {triagePreview.level} • Score {triagePreview.score}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-slate-600">
+                    {t.avpuOptions[avpu].title} • {t.bleedingOptions[bleeding].title} •{' '}
+                    {t.airwayOptions[airway].title} • {t.mechanismOptions[mechanism]}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-slate-500">
+                    GPS: {crashLat.toFixed(4)}, {crashLng.toFixed(4)}
+                  </p>
+                </div>
+
+                {feedback && (
+                  <div
+                    className={`rounded-lg border px-3 py-2.5 text-xs font-semibold ${
+                      feedback.type === 'ok'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                        : 'border-red-300 bg-red-50 text-red-950'
                     }`}
                   >
-                    <div className="text-sm font-bold">{opt.title}</div>
-                    <div className="mt-0.5 text-xs opacity-85">{opt.desc}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+                    {feedback.text}
+                  </div>
+                )}
 
-          {/* 2. Bleeding */}
-          <fieldset>
-            <legend className="mb-2.5 text-sm font-bold text-slate-950">{t.step2Title}</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {(['NONE', 'CONTROLLED', 'SEVERE_UNCONTROLLED'] as BleedingState[]).map((val) => {
-                const opt = t.bleedingOptions[val];
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setBleeding(val)}
-                    className={`rounded-md border p-3.5 text-left transition-colors ${
-                      bleeding === val
-                        ? val === 'SEVERE_UNCONTROLLED'
-                          ? 'border-red-900 bg-red-700 text-white'
-                          : 'border-slate-950 bg-slate-950 text-white'
-                        : 'border-slate-300 bg-white text-slate-950 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="text-xs font-bold sm:text-sm">{opt.title}</div>
-                    <div className="mt-0.5 text-[11px] opacity-85">{opt.desc}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          {/* 3. Breathing / Airway */}
-          <fieldset>
-            <legend className="mb-2.5 text-sm font-bold text-slate-950">{t.step3Title}</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {(['CLEAR', 'COMPROMISED', 'OBSTRUCTED'] as AirwayState[]).map((val) => {
-                const opt = t.airwayOptions[val];
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setAirway(val)}
-                    className={`rounded-md border p-3.5 text-left transition-colors ${
-                      airway === val
-                        ? val !== 'CLEAR'
-                          ? 'border-red-900 bg-red-700 text-white'
-                          : 'border-slate-950 bg-slate-950 text-white'
-                        : 'border-slate-300 bg-white text-slate-950 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="text-xs font-bold sm:text-sm">{opt.title}</div>
-                    <div className="mt-0.5 text-[11px] opacity-85">{opt.desc}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          {/* 4. Mechanism */}
-          <fieldset>
-            <legend className="mb-2.5 text-sm font-bold text-slate-950">{t.step4Title}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(
-                [
-                  'LOW_SPEED_FALL',
-                  'TWO_WHEELER_MODERATE',
-                  'HIGH_SPEED_COLLISION',
-                  'PEDESTRIAN_STRUCK',
-                  'EJECTION_OR_ROLLOVER',
-                ] as CrashMechanism[]
-              ).map((val) => (
                 <button
-                  key={val}
                   type="button"
-                  onClick={() => setMechanism(val)}
-                  className={`rounded-md border p-3 text-left text-xs font-bold transition-colors sm:text-sm ${
-                    mechanism === val
-                      ? 'border-slate-950 bg-slate-950 text-white'
-                      : 'border-slate-300 bg-white text-slate-950 hover:bg-slate-50'
-                  }`}
+                  disabled={submitting}
+                  onClick={handleSubmit}
+                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-3.5 text-sm font-bold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
                 >
-                  {t.mechanismOptions[val]}
+                  <Send className="h-4 w-4" />
+                  {submitting
+                    ? t.submittingBtn
+                    : isOfflineEffective
+                      ? t.submitOfflineBtn
+                      : t.submitOnlineBtn}
                 </button>
-              ))}
-            </div>
-          </fieldset>
+              </div>
+            )}
 
-          {/* 5. Crash Location & Traffic */}
-          <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-950">{t.step5Title}</span>
+            {/* Wizard Navigation Footer */}
+            <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
               <button
                 type="button"
-                onClick={handleUseGps}
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100"
+                disabled={step === 1}
+                onClick={() => setStep((s) => Math.max(1, s - 1))}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
               >
-                <MapPin className="h-3.5 w-3.5" /> {t.useGpsBtn}
+                <ArrowLeft className="h-3.5 w-3.5" /> {w.back}
               </button>
+
+              {step < TOTAL_STEPS && (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  {w.next} <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
+          </section>
+        )}
 
-            <div className="grid gap-2 sm:grid-cols-2">
-              <select
-                aria-label="Corridor Landmark"
-                value={`${crashLat},${crashLng}`}
-                onChange={(e) => {
-                  const chosen = CORRIDOR_LANDMARKS.find(
-                    (p) => `${p.lat},${p.lng}` === e.target.value
-                  );
-                  if (chosen) {
-                    setCrashLat(chosen.lat);
-                    setCrashLng(chosen.lng);
-                    setLocationLabel(chosen.label);
-                  }
-                }}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-950"
-              >
-                {CORRIDOR_LANDMARKS.map((p) => (
-                  <option key={p.label} value={`${p.lat},${p.lng}`}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label={t.trafficLabel}
-                value={trafficRegime}
-                onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-950"
-              >
-                {(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION'] as TrafficRegime[]).map((tr) => (
-                  <option key={tr} value={tr}>
-                    {t.trafficLabel}: {t.trafficOptions[tr]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <input
-              type="text"
-              value={locationLabel}
-              onChange={(e) => setLocationLabel(e.target.value)}
-              placeholder={t.locationPlaceholder}
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950"
-            />
-            <p className="font-mono text-[11px] text-slate-600">
-              GPS: {crashLat.toFixed(4)}, {crashLng.toFixed(4)} • Urgency Preview:{' '}
-              <strong>
-                {triagePreview.level} (Score {triagePreview.score})
-              </strong>
-            </p>
-          </div>
-
-          {feedback && (
-            <div
-              className={`rounded-md border px-3 py-2 text-xs font-semibold ${
-                feedback.type === 'ok'
-                  ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                  : 'border-red-700 bg-red-50 text-red-950'
-              }`}
-            >
-              {feedback.text}
-            </div>
-          )}
-
+        {/* Collapsible 2G SMS Backup & Offline Queue Drawer (Auto-expanded when offline or queued) */}
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <button
             type="button"
-            disabled={submitting}
-            onClick={handleSubmit}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-red-700 px-4 py-3.5 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-60"
+            onClick={() => setBackupOpen((o) => !o)}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
           >
-            <Send className="h-4 w-4" />
-            {submitting
-              ? t.submittingBtn
-              : isOfflineEffective
-                ? t.submitOfflineBtn
-                : t.submitOnlineBtn}
-          </button>
-        </section>
-
-        {/* Copyable 2G SMS Backup String */}
-        <section className="rounded-lg border border-slate-300 bg-white p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-950">{t.smsTitle}</h3>
-            <span className="font-mono text-[11px] text-slate-600">
-              {smsString.length}/160 chars
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-slate-600">{t.smsSubtitle}</p>
-          <div className="mt-2.5 flex items-center gap-2">
-            <code className="block flex-1 overflow-x-auto rounded border border-slate-300 bg-slate-100 p-2.5 font-mono text-xs text-slate-950">
-              {smsString}
-            </code>
-            <button
-              type="button"
-              onClick={() => handleCopySms(smsString)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-900 bg-white px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-slate-100"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-700" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-900">{w.backupDrawer}</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                {smsString.length}/160 chars
+              </span>
+              {pendingQueue.length > 0 && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                  {pendingQueue.length} queued
+                </span>
               )}
-              {copied ? t.copiedBtn : t.copyBtn}
-            </button>
-          </div>
-        </section>
+            </div>
+            {backupOpen || isOfflineEffective || pendingQueue.length > 0 ? (
+              <ChevronUp className="h-4 w-4 text-slate-500" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-slate-500" />
+            )}
+          </button>
 
-        {/* Offline Queue */}
-        <section className="rounded-lg border border-slate-300 bg-white p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-950">
-              {t.queueTitle} ({pendingQueue.length})
-            </h3>
-            <button
-              type="button"
-              disabled={flushingQueue || pendingQueue.length === 0 || isOfflineEffective}
-              onClick={flushOfflineQueue}
-              className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${flushingQueue ? 'animate-spin' : ''}`} />
-              {flushingQueue ? t.syncingBtn : t.syncNowBtn}
-            </button>
-          </div>
-
-          {pendingQueue.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500">{t.queueEmpty}</p>
-          ) : (
-            <ul className="mt-2.5 space-y-2">
-              {pendingQueue.map((item) => (
-                <li
-                  key={item.payload.clientOfflineId}
-                  className="rounded border border-amber-300 bg-amber-50 p-2.5 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2 font-semibold text-slate-950">
-                    <span>{item.payload.locationLabel}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopySms(item.payload.smsPayload)}
-                      className="rounded border border-amber-700 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-amber-950"
-                    >
-                      {t.copyBtn}
-                    </button>
-                  </div>
-                  <code className="mt-1 block truncate font-mono text-[10px] text-slate-700">
-                    {item.payload.smsPayload}
+          {(backupOpen || isOfflineEffective || pendingQueue.length > 0) && (
+            <div className="space-y-4 border-t border-slate-100 px-4 py-4">
+              <div>
+                <p className="text-xs text-slate-600">{t.smsSubtitle}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <code className="block flex-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-900">
+                    {smsString}
                   </code>
-                  {item.lastError && (
-                    <p className="mt-1 text-[11px] text-red-700">{item.lastError}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
+                  <button
+                    type="button"
+                    onClick={() => handleCopySms(smsString)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                  >
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-700" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copied ? t.copiedBtn : t.copyBtn}
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    {t.queueTitle} ({pendingQueue.length})
+                  </span>
+                  <button
+                    type="button"
+                    disabled={flushingQueue || pendingQueue.length === 0 || isOfflineEffective}
+                    onClick={flushOfflineQueue}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`} />
+                    {flushingQueue ? t.syncingBtn : t.syncNowBtn}
+                  </button>
+                </div>
+
+                {pendingQueue.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-slate-500">{t.queueEmpty}</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {pendingQueue.map((item) => (
+                      <li
+                        key={item.payload.clientOfflineId}
+                        className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
+                          <span>{item.payload.locationLabel}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopySms(item.payload.smsPayload)}
+                            className="rounded border border-amber-600 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900"
+                          >
+                            {t.copyBtn}
+                          </button>
+                        </div>
+                        <code className="mt-1 block truncate font-mono text-[10px] text-slate-600">
+                          {item.payload.smsPayload}
+                        </code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           )}
         </section>
 
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-950">
+        <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-[11px] leading-relaxed text-slate-500">
           {t.prototypeDisclaimer}
         </p>
       </main>

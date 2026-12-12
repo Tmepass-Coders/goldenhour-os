@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CheckSquare, Clock, FileText, ShieldCheck, Square } from 'lucide-react';
+import {
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  FileText,
+  ShieldCheck,
+  Square,
+} from 'lucide-react';
 import { SimulatedBadge } from './SimulatedBadge';
 import type { HandoverRow, HospitalRow, IncidentRow } from '../types/db';
 
@@ -20,7 +28,7 @@ interface ErDeskViewProps {
 }
 
 function formatCountdown(secondsRemaining: number): string {
-  if (secondsRemaining <= 0) return 'ARRIVED / 00:00';
+  if (secondsRemaining <= 0) return 'ARRIVED';
   const mins = Math.floor(secondsRemaining / 60);
   const secs = Math.floor(secondsRemaining % 60);
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -36,6 +44,7 @@ export function ErDeskView({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
@@ -85,11 +94,11 @@ export function ErDeskView({
 
   if (!activeHandover) {
     return (
-      <div className="rounded-lg border border-slate-300 bg-white p-8 text-center">
+      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
         <p className="text-sm font-bold text-slate-900">No Incoming ER Handovers</p>
         <p className="mt-1 text-xs text-slate-600">
-          Confirm a hospital in <strong>2. 108 Dispatch</strong> to push a live pre-arrival alert
-          and PM-RAHAT-style mock packet here.
+          When 108 Dispatch assigns an ambulance to this hospital, the live ETA, triage card, and
+          PM-RAHAT-style mock packet appear here automatically.
         </p>
       </div>
     );
@@ -100,48 +109,63 @@ export function ErDeskView({
     Number(activeHandover.eta_minutes) * 60 * 1000;
   const secondsLeft = Math.max(0, Math.floor((arrivalEpochMs - nowMs) / 1000));
   const packet = activeHandover.mock_packet_payload;
+  const completedChecks = activeHandover.pre_arrival_checklist.filter((c) => c.done).length;
+
+  const levelBanner =
+    packet.triage_summary.level === 'L1'
+      ? 'bg-red-700 text-white'
+      : packet.triage_summary.level === 'L2'
+        ? 'bg-amber-600 text-white'
+        : 'bg-emerald-700 text-white';
 
   return (
     <div className="space-y-5">
-      {/* Selector + Countdown Header */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
+      {/* Top Incoming Ambulance Strip */}
+      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="handover-select" className="text-xs font-bold uppercase text-slate-700">
-              Incoming Ambulance:
+            <label htmlFor="handover-select" className="text-xs font-bold uppercase text-slate-500">
+              Incoming Ambulance
             </label>
             <select
               id="handover-select"
               value={activeHandover.id}
               onChange={(e) => setSelectedHandoverId(e.target.value)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-950"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-950"
             >
               {handovers.map((h) => {
                 const inc = incidents.find((i) => i.id === h.incident_id);
-                const hosp = hospitals.find((x) => x.id === h.hospital_id);
                 return (
                   <option key={h.id} value={h.id}>
-                    {inc?.incident_code ?? 'CASE'} → {hosp?.name ?? 'Hospital'} (ETA {h.eta_minutes}m)
+                    {inc?.incident_code ?? h.mock_packet_payload.incident_code} •{' '}
+                    {h.mock_packet_payload.triage_summary.level} • ETA {h.eta_minutes}m
                   </option>
                 );
               })}
             </select>
+            {linkedIncident && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-700">
+                {linkedIncident.status}
+              </span>
+            )}
           </div>
           {linkedHospital && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-              <span>Receiving ER: <strong>{linkedHospital.name}</strong></span>
+              <span>
+                Receiving ER: <strong className="text-slate-900">{linkedHospital.name}</strong>
+              </span>
               <SimulatedBadge label={`SIM L${linkedHospital.sim_trauma_level}`} />
               <SimulatedBadge label={`SIM ${linkedHospital.sim_pm_rahat_status}`} />
             </div>
           )}
         </div>
 
-        {/* Live ETA Countdown */}
-        <div className="flex items-center gap-3 rounded-md border border-slate-900 bg-slate-950 px-4 py-2.5 text-white">
-          <Clock className="h-5 w-5 text-slate-300" />
+        {/* High-Visibility ETA Countdown */}
+        <div className="flex items-center gap-3 rounded-xl bg-slate-900 px-5 py-3 text-white">
+          <Clock className="h-5 w-5 text-emerald-400" />
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-300">
-              Live Pre-Arrival ETA
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              Pre-Arrival ETA
             </div>
             <div className="font-mono text-2xl font-extrabold leading-tight">
               {formatCountdown(secondsLeft)}
@@ -151,69 +175,66 @@ export function ErDeskView({
       </div>
 
       {errorMsg && (
-        <div className="rounded-md border border-red-700 bg-red-50 px-4 py-2 text-xs font-semibold text-red-900">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-900">
           {errorMsg}
         </div>
       )}
 
+      {/* Clean 2-Column 1080p Grid */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Left: Patient Triage Card + Pre-Arrival Checklist */}
+        {/* Left: Clinical Triage Card + Readiness Checklist */}
         <div className="space-y-5 lg:col-span-5">
-          <section className="rounded-lg border border-slate-300 bg-white p-4">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-              <h2 className="text-sm font-bold text-slate-950">Incoming Patient Triage Card</h2>
-              <span
-                className={`rounded px-2.5 py-0.5 font-mono text-xs font-bold ${
-                  packet.triage_summary.level === 'L1'
-                    ? 'bg-red-700 text-white'
-                    : packet.triage_summary.level === 'L2'
-                      ? 'bg-amber-100 text-amber-950'
-                      : 'bg-emerald-100 text-emerald-950'
-                }`}
-              >
-                {packet.triage_summary.level} • SCORE {packet.triage_summary.score}
+          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className={`flex items-center justify-between px-4 py-3 ${levelBanner}`}>
+              <h2 className="text-sm font-bold">Incoming Patient Triage</h2>
+              <span className="font-mono text-xs font-extrabold">
+                {packet.triage_summary.level} • Score {packet.triage_summary.score}
               </span>
             </div>
 
-            <dl className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded border border-slate-200 bg-slate-50 p-2">
-                <dt className="text-slate-500">AVPU</dt>
-                <dd className="font-mono font-bold text-slate-950">{packet.triage_summary.avpu}</dd>
-              </div>
-              <div className="rounded border border-slate-200 bg-slate-50 p-2">
-                <dt className="text-slate-500">Bleeding</dt>
-                <dd className="font-mono font-bold text-slate-950">
-                  {packet.triage_summary.bleeding}
-                </dd>
-              </div>
-              <div className="rounded border border-slate-200 bg-slate-50 p-2">
-                <dt className="text-slate-500">Airway</dt>
-                <dd className="font-mono font-bold text-slate-950">{packet.triage_summary.airway}</dd>
-              </div>
-              <div className="rounded border border-slate-200 bg-slate-50 p-2">
-                <dt className="text-slate-500">Mechanism</dt>
-                <dd className="font-mono font-bold text-slate-950">
-                  {packet.triage_summary.mechanism}
-                </dd>
-              </div>
-            </dl>
+            <div className="p-4">
+              <dl className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <dt className="text-[11px] text-slate-500">AVPU</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-bold text-slate-950">
+                    {packet.triage_summary.avpu}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <dt className="text-[11px] text-slate-500">Bleeding</dt>
+                  <dd className="mt-0.5 font-mono text-xs font-bold text-slate-950">
+                    {packet.triage_summary.bleeding}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <dt className="text-[11px] text-slate-500">Airway</dt>
+                  <dd className="mt-0.5 font-mono text-xs font-bold text-slate-950">
+                    {packet.triage_summary.airway}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <dt className="text-[11px] text-slate-500">Mechanism</dt>
+                  <dd className="mt-0.5 font-mono text-[11px] font-bold text-slate-950">
+                    {packet.triage_summary.mechanism}
+                  </dd>
+                </div>
+              </dl>
 
-            <ul className="mt-3 space-y-1 text-xs text-slate-700">
-              {packet.triage_summary.reasons.map((r) => (
-                <li key={r} className="rounded bg-slate-50 px-2 py-1">
-                  • {r}
-                </li>
-              ))}
-            </ul>
+              <ul className="mt-3 space-y-1 text-xs text-slate-600">
+                {packet.triage_summary.reasons.map((r) => (
+                  <li key={r} className="rounded-md bg-slate-50 px-2.5 py-1.5">
+                    • {r}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
 
-          {/* Interactive Pre-Arrival Checklist */}
-          <section className="rounded-lg border border-slate-300 bg-white p-4">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-              <h2 className="text-sm font-bold text-slate-950">ER Pre-Arrival Readiness Checklist</h2>
-              <span className="font-mono text-xs text-slate-600">
-                {activeHandover.pre_arrival_checklist.filter((c) => c.done).length}/
-                {activeHandover.pre_arrival_checklist.length} Ready
+          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h2 className="text-sm font-bold text-slate-950">ER Readiness Checklist</h2>
+              <span className="font-mono text-xs font-semibold text-slate-500">
+                {completedChecks}/{activeHandover.pre_arrival_checklist.length} ready
               </span>
             </div>
 
@@ -224,10 +245,10 @@ export function ErDeskView({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => runAction(item.id, { toggleChecklistItemId: item.id })}
-                  className={`flex w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
                     item.done
-                      ? 'border-emerald-700 bg-emerald-50 text-emerald-950'
-                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
+                      ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
+                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
                   }`}
                 >
                   {item.done ? (
@@ -235,7 +256,7 @@ export function ErDeskView({
                   ) : (
                     <Square className="h-4 w-4 shrink-0 text-slate-400" />
                   )}
-                  <span className={item.done ? 'line-through opacity-80' : ''}>{item.label}</span>
+                  <span className={item.done ? 'line-through opacity-75' : ''}>{item.label}</span>
                 </button>
               ))}
             </div>
@@ -247,16 +268,14 @@ export function ErDeskView({
                 onClick={() =>
                   runAction('ack', { acknowledgedByEr: !activeHandover.acknowledged_by_er })
                 }
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2.5 text-xs font-bold ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-xs font-bold transition-colors ${
                   activeHandover.acknowledged_by_er
-                    ? 'border border-emerald-700 bg-emerald-50 text-emerald-950'
-                    : 'bg-slate-950 text-white hover:bg-slate-800'
+                    ? 'border border-emerald-300 bg-emerald-50 text-emerald-900'
+                    : 'bg-slate-900 text-white hover:bg-slate-800'
                 }`}
               >
                 <ShieldCheck className="h-4 w-4" />
-                {activeHandover.acknowledged_by_er
-                  ? 'ER Acknowledged (Click to Undo)'
-                  : 'Acknowledge Incoming Patient'}
+                {activeHandover.acknowledged_by_er ? 'ER Acknowledged' : 'Acknowledge Arrival'}
               </button>
 
               {linkedIncident && linkedIncident.status !== 'handed_over' && (
@@ -264,7 +283,7 @@ export function ErDeskView({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => runAction('handed_over', { markHandedOver: true })}
-                  className="rounded-md border border-slate-900 bg-white px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-slate-100"
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-900 hover:bg-slate-50"
                 >
                   Mark Handed Over
                 </button>
@@ -273,59 +292,94 @@ export function ErDeskView({
           </section>
         </div>
 
-        {/* Right: PM-RAHAT-Style Mock Handover Packet */}
-        <section className="rounded-lg border border-slate-300 bg-white p-4 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        {/* Right: Clean Structured PM-RAHAT-Style Mock Packet (with Collapsible Raw JSON) */}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-slate-800" />
+              <FileText className="h-4 w-4 text-slate-700" />
               <h2 className="text-sm font-bold text-slate-950">
-                PM-RAHAT-Style Pre-Arrival Mock Packet
+                PM-RAHAT-Style Mock Handover Packet
               </h2>
             </div>
-            <SimulatedBadge variant="mock" />
+            <SimulatedBadge variant="mock" label="PM-RAHAT-style mock packet • Not e-DAR" />
           </div>
 
-          <div className="mt-3 rounded-md border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
             {packet.disclaimer}
-          </div>
+          </p>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-md border border-slate-200 p-3 text-xs">
-              <p className="font-bold uppercase text-slate-500">Incident Reference</p>
-              <p className="mt-1 font-mono text-sm font-bold text-slate-950">
+          {/* Clean Structured Table (Readable at 1080p) */}
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <dt className="font-semibold uppercase tracking-wide text-slate-500">
+                Incident Reference
+              </dt>
+              <dd className="mt-1 font-mono text-sm font-bold text-slate-950">
                 {packet.incident_code}
-              </p>
+              </dd>
               <p className="mt-1 text-slate-700">{packet.location_label}</p>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-600">
+              <p className="mt-0.5 font-mono text-[11px] text-slate-500">
                 GPS: {packet.crash_coordinates.lat.toFixed(4)},{' '}
                 {packet.crash_coordinates.lng.toFixed(4)}
               </p>
             </div>
 
-            <div className="rounded-md border border-slate-200 p-3 text-xs">
-              <div className="flex items-center justify-between">
-                <p className="font-bold uppercase text-slate-500">Mock Cashless Intake</p>
-                <SimulatedBadge variant="mock" label="MOCK" />
-              </div>
-              <p className="mt-1 font-semibold text-slate-950">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <dt className="font-semibold uppercase tracking-wide text-slate-500">
+                Mock Cashless Intake Context
+              </dt>
+              <dd className="mt-1 font-semibold text-slate-950">
                 {packet.mock_cashless_intake.scheme_reference}
-              </p>
+              </dd>
               <p className="mt-1 font-mono text-[11px] text-amber-900">
-                Status: {packet.mock_cashless_intake.edar_verification_status}
+                {packet.mock_cashless_intake.edar_verification_status}
               </p>
-              <p className="mt-1 text-[11px] text-slate-600">
-                Timestamp (UTC): {new Date(packet.crash_timestamp_utc).toLocaleString()}
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Crash Time: {new Date(packet.crash_timestamp_utc).toLocaleString()}
               </p>
             </div>
-          </div>
 
-          <div className="mt-4">
-            <p className="mb-1.5 text-xs font-bold uppercase text-slate-700">
-              Structured Mock Packet Payload (JSON Preview)
-            </p>
-            <pre className="max-h-72 overflow-auto rounded-md border border-slate-300 bg-slate-50 p-3 font-mono text-[11px] text-slate-900">
-              {JSON.stringify(packet, null, 2)}
-            </pre>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <dt className="font-semibold uppercase tracking-wide text-slate-500">
+                Receiving Facility (SIMULATED)
+              </dt>
+              <dd className="mt-1 font-bold text-slate-950">{packet.receiving_hospital.name}</dd>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <SimulatedBadge label={`SIM L${packet.receiving_hospital.sim_trauma_level}`} />
+                <SimulatedBadge label={`SIM ${packet.receiving_hospital.sim_pm_rahat_status}`} />
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+              <dt className="font-semibold uppercase tracking-wide text-slate-500">
+                2G SMS Cross-Reference
+              </dt>
+              <dd className="mt-1.5 break-all rounded border border-slate-200 bg-white px-2 py-1.5 font-mono text-[11px] text-slate-800">
+                {packet.mock_cashless_intake.sms_fallback_string}
+              </dd>
+            </div>
+          </dl>
+
+          {/* Collapsible Raw JSON Drawer */}
+          <div className="mt-4 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              onClick={() => setShowRawJson((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+            >
+              {showRawJson ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              {showRawJson ? 'Hide Raw JSON Payload' : 'Inspect Raw JSON Payload'}
+            </button>
+
+            {showRawJson && (
+              <pre className="mt-2.5 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800">
+                {JSON.stringify(packet, null, 2)}
+              </pre>
+            )}
           </div>
         </section>
       </div>
