@@ -33,7 +33,32 @@ const VALID_MECHANISM = new Set<CrashMechanism>([
   'EJECTION_OR_ROLLOVER',
 ]);
 const VALID_TRAFFIC = new Set<TrafficRegime>(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION']);
-const VALID_LANG = new Set<ReportLanguage>(['en', 'kn']);
+const VALID_LANG = new Set<ReportLanguage>(['en', 'kn', 'hi']);
+
+async function insertIncidentReportSafe(
+  supabase: ReturnType<typeof getSupabaseAdmin>,
+  payload: Record<string, unknown>
+) {
+  const first = await supabase
+    .from('incident_reports')
+    .insert(payload)
+    .select('*')
+    .single();
+
+  if (
+    first.error &&
+    payload.language === 'hi' &&
+    first.error.message.includes('incident_reports_language_check')
+  ) {
+    // Graceful fallback if migration 005_add_hindi_language.sql hasn't been applied yet
+    return supabase
+      .from('incident_reports')
+      .insert({ ...payload, language: 'en' })
+      .select('*')
+      .single();
+  }
+  return first;
+}
 
 function makeCode(prefix: string): string {
   const rand = crypto.randomInt(1000, 9999);
@@ -87,7 +112,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid trafficRegime.' }, { status: 400 });
     }
     if (!VALID_LANG.has(language)) {
-      return NextResponse.json({ error: "Invalid language (must be 'en' or 'kn')." }, { status: 400 });
+      return NextResponse.json({ error: "Invalid language (must be 'en', 'kn', or 'hi')." }, { status: 400 });
     }
     if (
       !ti ||
@@ -277,29 +302,25 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: updErr.message }, { status: 500 });
       }
 
-      const { data: insertedReport, error: repInsErr } = await supabase
-        .from('incident_reports')
-        .insert({
-          incident_id: parent.id,
-          report_code: reportCode,
-          reporter_token: reporterToken,
-          client_offline_id: clientOfflineId,
-          source_mode: sourceMode,
-          language,
-          crash_lat: crashLat,
-          crash_lng: crashLng,
-          location_label: locationLabel,
-          avpu: triageInput.avpu,
-          bleeding: triageInput.bleeding,
-          airway: triageInput.airway,
-          mechanism: triageInput.mechanism,
-          triage_level: incomingTriage.level,
-          triage_score: incomingTriage.score,
-          merged_into_existing: true,
-          triggered_escalation: mergeOutcome.escalated,
-        })
-        .select('*')
-        .single();
+      const { data: insertedReport, error: repInsErr } = await insertIncidentReportSafe(supabase, {
+        incident_id: parent.id,
+        report_code: reportCode,
+        reporter_token: reporterToken,
+        client_offline_id: clientOfflineId,
+        source_mode: sourceMode,
+        language,
+        crash_lat: crashLat,
+        crash_lng: crashLng,
+        location_label: locationLabel,
+        avpu: triageInput.avpu,
+        bleeding: triageInput.bleeding,
+        airway: triageInput.airway,
+        mechanism: triageInput.mechanism,
+        triage_level: incomingTriage.level,
+        triage_score: incomingTriage.score,
+        merged_into_existing: true,
+        triggered_escalation: mergeOutcome.escalated,
+      });
 
       if (repInsErr) {
         return NextResponse.json({ error: repInsErr.message }, { status: 500 });
@@ -395,29 +416,25 @@ export async function POST(request: Request) {
     }
 
     const typedInc = insertedInc as IncidentRow;
-    const { data: insertedReport, error: repErr } = await supabase
-      .from('incident_reports')
-      .insert({
-        incident_id: typedInc.id,
-        report_code: reportCode,
-        reporter_token: reporterToken,
-        client_offline_id: clientOfflineId,
-        source_mode: sourceMode,
-        language,
-        crash_lat: crashLat,
-        crash_lng: crashLng,
-        location_label: locationLabel,
-        avpu: triageInput.avpu,
-        bleeding: triageInput.bleeding,
-        airway: triageInput.airway,
-        mechanism: triageInput.mechanism,
-        triage_level: incomingTriage.level,
-        triage_score: incomingTriage.score,
-        merged_into_existing: false,
-        triggered_escalation: false,
-      })
-      .select('*')
-      .single();
+    const { data: insertedReport, error: repErr } = await insertIncidentReportSafe(supabase, {
+      incident_id: typedInc.id,
+      report_code: reportCode,
+      reporter_token: reporterToken,
+      client_offline_id: clientOfflineId,
+      source_mode: sourceMode,
+      language,
+      crash_lat: crashLat,
+      crash_lng: crashLng,
+      location_label: locationLabel,
+      avpu: triageInput.avpu,
+      bleeding: triageInput.bleeding,
+      airway: triageInput.airway,
+      mechanism: triageInput.mechanism,
+      triage_level: incomingTriage.level,
+      triage_score: incomingTriage.score,
+      merged_into_existing: false,
+      triggered_escalation: false,
+    });
 
     if (repErr) {
       return NextResponse.json({ error: repErr.message }, { status: 500 });

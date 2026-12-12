@@ -22,7 +22,7 @@ function LoginFormContent() {
     setError(null);
     setSubmitting(true);
     try {
-      const profile = await loginWithCredentials(email, password);
+      const profile = await loginWithCredentials(email.trim(), password.trim());
       const roleHome = getRoleHomePath(profile.role);
       const target = nextPath && nextPath.startsWith(roleHome) ? nextPath : roleHome;
       router.push(target);
@@ -37,7 +37,7 @@ function LoginFormContent() {
   return (
     <div className="grid min-h-screen lg:grid-cols-12">
       {/* Left atmospheric image panel (desktop) */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:col-span-5 lg:flex">
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:sticky lg:top-0 lg:col-span-5 lg:flex lg:h-screen">
         <img
           src="/images/corridor-hero.jpg"
           alt=""

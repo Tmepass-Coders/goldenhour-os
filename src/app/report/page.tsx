@@ -104,6 +104,21 @@ const WIZARD_LABELS: Record<
       { key: 'handed_over', label: 'ಆಸ್ಪತ್ರೆಯಲ್ಲಿ' },
     ],
   },
+  hi: {
+    stepOf: (s) => `चरण ${s} / ${TOTAL_STEPS}`,
+    back: 'पीछे',
+    next: 'आगे बढ़ें',
+    stepNames: ['होश', 'रक्तस्राव', 'सांस', 'दुर्घटना', 'स्थान'],
+    backupDrawer: '2G SMS बैकअप और ऑफ़लाइन कतार',
+    summaryHeading: 'भेजने से पहले जांचें',
+    headerSub: 'कोई निजी डेटा नहीं • लॉगिन नहीं',
+    statusSteps: [
+      { key: 'triaged', label: 'प्राप्त' },
+      { key: 'dispatched', label: 'निर्धारित' },
+      { key: 'en_route', label: 'रास्ते में' },
+      { key: 'handed_over', label: 'अस्पताल में' },
+    ],
+  },
 };
 
 export default function PublicReporterPage() {
@@ -426,6 +441,15 @@ export default function PublicReporterPage() {
                 }`}
               >
                 ಕನ್ನಡ
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('hi')}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  lang === 'hi' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-950'
+                }`}
+              >
+                हिन्दी
               </button>
             </div>
 
@@ -1056,7 +1080,9 @@ export default function PublicReporterPage() {
         <p className="px-1 text-center text-xs text-slate-400">
           {lang === 'en'
             ? 'Hackathon prototype • Hospital statuses are SIMULATED • Dial 108 in real emergencies.'
-            : 'ಹ್ಯಾಕಥಾನ್ ಪ್ರೋಟೋಟೈಪ್ • ಆಸ್ಪತ್ರೆ ಸ್ಥಿತಿಗಳು SIMULATED • ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 108 ಗೆ ಕರೆ ಮಾಡಿ.'}
+            : lang === 'kn'
+              ? 'ಹ್ಯಾಕಥಾನ್ ಪ್ರೋಟೋಟೈಪ್ • ಆಸ್ಪತ್ರೆ ಸ್ಥಿತಿಗಳು SIMULATED • ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 108 ಗೆ ಕರೆ ಮಾಡಿ.'
+              : 'हैकथॉन प्रोटोटाइप • अस्पताल की स्थिति SIMULATED है • वास्तविक आपातकाल में 108 डायल करें।'}
         </p>
       </main>
     </div>
