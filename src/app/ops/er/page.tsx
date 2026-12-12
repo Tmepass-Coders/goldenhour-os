@@ -177,12 +177,10 @@ export default function OpsErPage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600">
           <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
           <span>
-            <strong className="text-slate-900">Hospital Isolation Active (RLS):</strong> Showing
-            only handovers dispatched to{' '}
-            <strong className="text-slate-900">{ownHospital?.name ?? 'your hospital'}</strong>.
+            RLS scoped to <strong className="text-slate-900">{ownHospital?.name ?? 'your hospital'}</strong>
           </span>
         </div>
 

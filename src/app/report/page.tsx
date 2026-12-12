@@ -1053,8 +1053,10 @@ export default function PublicReporterPage() {
           )}
         </section>
 
-        <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-[11px] leading-relaxed text-slate-500">
-          {t.prototypeDisclaimer}
+        <p className="px-1 text-center text-[11px] text-slate-400">
+          {lang === 'en'
+            ? 'Hackathon prototype • Hospital statuses are SIMULATED • Dial 108 in real emergencies.'
+            : 'ಹ್ಯಾಕಥಾನ್ ಪ್ರೋಟೋಟೈಪ್ • ಆಸ್ಪತ್ರೆ ಸ್ಥಿತಿಗಳು SIMULATED • ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 108 ಗೆ ಕರೆ ಮಾಡಿ.'}
         </p>
       </main>
     </div>

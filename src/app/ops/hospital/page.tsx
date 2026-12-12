@@ -435,15 +435,12 @@ export default function OpsHospitalAdminPage() {
           )}
 
           <div
-            className={`flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-[11px] text-slate-600 ${
+            className={`flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500 ${
               profile.is_demo ? 'lg:col-span-4' : 'lg:col-span-12'
             }`}
           >
-            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-            <p>
-              <strong className="text-slate-800">RLS Isolation:</strong> Hospital Admins can update
-              only their own facility and have zero access to crash incidents or patient handovers.
-            </p>
+            <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span>RLS scoped to this hospital only.</span>
           </div>
         </div>
       </main>
