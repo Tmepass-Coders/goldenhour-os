@@ -229,12 +229,22 @@ export function DispatchView({
           <span className="font-mono text-[10px] uppercase tracking-wider text-slate-300">
             Simulated ETDC Gain
           </span>
-          <div className="mt-1 font-mono text-2xl font-extrabold">
-            {liveDecision.etdcSavedMin > 0 ? `-${liveDecision.etdcSavedMin}m` : '0.0m'}
-          </div>
-          <span className="mt-1 text-[11px] text-slate-300">
-            {liveDecision.avoidedTransfer ? 'Avoids Secondary Transfer' : 'Optimal Match Confirmed'}
-          </span>
+          {liveDecision.etdcSavedMin > 0 ? (
+            <>
+              <div className="mt-1 font-mono text-xl font-extrabold leading-tight">
+                {liveDecision.etdcSavedMin.toFixed(1)} min saved
+              </div>
+              <span className="mt-1.5 text-[11px] text-slate-300">
+                {liveDecision.avoidedTransfer
+                  ? 'Avoids Secondary Transfer'
+                  : 'Faster Definitive Care'}
+              </span>
+            </>
+          ) : (
+            <div className="mt-1.5 font-mono text-xs font-bold leading-snug text-white">
+              0.0 min — nearest hospital is already optimal
+            </div>
+          )}
           <ArrowRight className="mt-2 hidden h-4 w-4 text-slate-400 md:block" />
         </div>
 
