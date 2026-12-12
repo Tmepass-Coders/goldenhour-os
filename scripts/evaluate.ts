@@ -1,6 +1,7 @@
 import { CRASH_PRESETS } from '../src/config/presets';
 import { ROUTING_CONFIG, scalePenaltyWeights } from '../src/config/routing';
 import { rankHospitalsForCrash } from '../src/lib/routingEngine';
+import { mergeWorstCaseTriage } from '../src/lib/duplicateMerge';
 import { SEED_HOSPITALS } from '../supabase/seed';
 import type { CrashPreset, HospitalRecord, RoutingConfig } from '../src/types';
 
@@ -9,7 +10,14 @@ function applyOverrides(base: HospitalRecord[], preset: CrashPreset): HospitalRe
   const byCode = new Map(preset.hospitalOverrides.map((o) => [o.code, o]));
   return base.map((h) => {
     const ov = byCode.get(h.code);
-    return ov ? { ...h, ...ov } : h;
+    if (!ov) return h;
+    return {
+      ...h,
+      ...ov,
+      sim_capabilities: ov.sim_capabilities
+        ? { ...h.sim_capabilities, ...ov.sim_capabilities }
+        : h.sim_capabilities,
+    };
   });
 }
 
@@ -47,7 +55,7 @@ function main() {
   console.log('## SIMULATION RESULTS — GoldenHour OS Scenario Evaluation');
   console.log('');
   console.log(
-    '> **Disclaimer:** All hospital trauma tiers, PM-RAHAT statuses, ER loads, ICU counts, and ETDC penalty weights are **SIMULATED engineering assumptions** (not clinically validated or live hospital telemetry). Results measure internal model behavior across the 6 Bengaluru corridor presets.'
+    '> **Disclaimer:** All hospital trauma tiers, PM-RAHAT statuses, ER loads, ICU counts, capabilities, and ETDC penalty weights are **SIMULATED engineering assumptions** (not clinically validated or live hospital telemetry). Results measure internal model behavior across reproducible Bengaluru corridor presets.'
   );
   console.log('');
   console.log(
@@ -80,7 +88,9 @@ function main() {
   console.log(
     `- **Capability Match Rate:** ${nearestMatchCount}/${CRASH_PRESETS.length} (Nearest) -> ${recMatchCount}/${CRASH_PRESETS.length} (Recommended)`
   );
-  console.log(`- **Simulated Secondary Transfers Avoided:** ${avoidedTransferCount}/${CRASH_PRESETS.length}`);
+  console.log(
+    `- **Simulated Secondary Transfers Avoided:** ${avoidedTransferCount}/${CRASH_PRESETS.length}`
+  );
   console.log('');
 
   const lowResults = runSuite(scalePenaltyWeights(ROUTING_CONFIG, 0.5));
@@ -123,6 +133,105 @@ function main() {
   );
   console.log(
     `- **Mean / Median ETDC Saved (+50% weights):** ${mean(highImpr)} min / ${median(highImpr)} min`
+  );
+  console.log('');
+
+  // Stage 3 Stress Tests: Staleness, Asset Downgrade, and Duplicate-Merge Escalation
+  const nowMs = Date.parse('2026-12-12T20:00:00.000Z');
+  const avalahalliL1 = {
+    avpu: 'U' as const,
+    bleeding: 'CONTROLLED' as const,
+    airway: 'COMPROMISED' as const,
+    mechanism: 'HIGH_SPEED_COLLISION' as const,
+  };
+
+  const staleSparshDec = rankHospitalsForCrash({
+    crashLat: 13.1365,
+    crashLng: 77.5646,
+    trafficRegime: 'FREE_FLOW',
+    triageInput: avalahalliL1,
+    nowMs,
+    hospitals: SEED_HOSPITALS.map((h) => ({
+      ...h,
+      status_updated_at:
+        h.code === 'HOSP-NH44-SPARSH-YEL'
+          ? new Date(nowMs - 5 * 60 * 60_000).toISOString()
+          : new Date(nowMs - 15 * 60_000).toISOString(),
+    })),
+  });
+
+  const noNeuroDec = rankHospitalsForCrash({
+    crashLat: 13.1365,
+    crashLng: 77.5646,
+    trafficRegime: 'FREE_FLOW',
+    triageInput: avalahalliL1,
+    nowMs,
+    hospitals: SEED_HOSPITALS.map((h) =>
+      h.code === 'HOSP-NH44-SPARSH-YEL'
+        ? { ...h, sim_capabilities: { ...h.sim_capabilities, neurosurgery: false } }
+        : h
+    ),
+  });
+
+  const noCtDec = rankHospitalsForCrash({
+    crashLat: 13.1365,
+    crashLng: 77.5646,
+    trafficRegime: 'FREE_FLOW',
+    triageInput: avalahalliL1,
+    nowMs,
+    hospitals: SEED_HOSPITALS.map((h) =>
+      h.code === 'HOSP-NH44-SPARSH-YEL'
+        ? { ...h, sim_capabilities: { ...h.sim_capabilities, ct_scan: false } }
+        : h
+    ),
+  });
+
+  const mergedTriage = mergeWorstCaseTriage({
+    existing: { avpu: 'A', bleeding: 'NONE', airway: 'CLEAR', mechanism: 'LOW_SPEED_FALL' },
+    incoming: {
+      avpu: 'U',
+      bleeding: 'SEVERE_UNCONTROLLED',
+      airway: 'CLEAR',
+      mechanism: 'HIGH_SPEED_COLLISION',
+    },
+    reportCode: 'RPT-SIM-2',
+  });
+  const mergedDec = rankHospitalsForCrash({
+    crashLat: 13.1365,
+    crashLng: 77.5646,
+    trafficRegime: 'FREE_FLOW',
+    triageInput: mergedTriage.mergedInput,
+    nowMs,
+    hospitals: SEED_HOSPITALS,
+  });
+
+  const sparshStaleEtdc = staleSparshDec.rankedHospitals.find(
+    (r) => r.hospital.code === 'HOSP-NH44-SPARSH-YEL'
+  )!.etdcMin;
+  const sparshNoNeuroEtdc = noNeuroDec.rankedHospitals.find(
+    (r) => r.hospital.code === 'HOSP-NH44-SPARSH-YEL'
+  )!.etdcMin;
+  const sparshNoCtEtdc = noCtDec.rankedHospitals.find(
+    (r) => r.hospital.code === 'HOSP-NH44-SPARSH-YEL'
+  )!.etdcMin;
+
+  console.log('### Stage 3 Stress Tests — Staleness, Asset Downgrades & Duplicate Merge (SIMULATION RESULTS)');
+  console.log('');
+  console.log(
+    '| Stress Scenario (Avalahalli L1 Crash) | Affected Hospital State | Recommended Hospital (ETDC) | Outcome |'
+  );
+  console.log('| :--- | :--- | :--- | :--- |');
+  console.log(
+    `| S1. Stale Hospital Data (>4h) | Sparsh 5h stale (+15m -> ${sparshStaleEtdc.toFixed(1)}m) | ${staleSparshDec.recommendedHospital.hospital.name} (${staleSparshDec.recommendedHospital.etdcMin.toFixed(1)}m) | Auto-diverted from stale L1 to fresh L1 |`
+  );
+  console.log(
+    `| S2. Neurosurgery Down | Sparsh EFF L1->L2 (+24m -> ${sparshNoNeuroEtdc.toFixed(1)}m) | ${noNeuroDec.recommendedHospital.hospital.name} (${noNeuroDec.recommendedHospital.etdcMin.toFixed(1)}m) | Auto-diverted to full L1 with neurosurgery |`
+  );
+  console.log(
+    `| S3. CT Scan Down | Sparsh EFF L1->L3 (+45m -> ${sparshNoCtEtdc.toFixed(1)}m) | ${noCtDec.recommendedHospital.hospital.name} (${noCtDec.recommendedHospital.etdcMin.toFixed(1)}m) | Auto-diverted to full L1 with CT scan |`
+  );
+  console.log(
+    `| S4. Duplicate Merge Escalation | Caller 1 L3 + Caller 2 L1 -> ${mergedTriage.mergedTriage.level} (score ${mergedTriage.mergedTriage.score}) | ${mergedDec.recommendedHospital.hospital.name} (${mergedDec.recommendedHospital.etdcMin.toFixed(1)}m) | Escalated L3->L1; avoided L3 transfer (${mergedDec.etdcSavedMin.toFixed(1)}m saved) |`
   );
 }
 

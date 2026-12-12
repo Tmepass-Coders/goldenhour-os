@@ -1,28 +1,29 @@
 # GoldenHour OS
 
-> **Working Software Proof of Concept (Theme 3: Emergency Care After Crashes)**  
-> Capability-weighted trauma routing, deterministic pre-hospital triage, offline SMS fallback, and PM-RAHAT-style mock pre-arrival handover built for the Bengaluru North/Northwest highway corridor (Avalahalli / Yelahanka / NH-44 / NH-48).
+> **Working Software Proof of Concept (Theme 3: Emergency Care That Saves Crash Victims)**  
+> *Route crash victims to the nearest hospital that can actually treat them, even with no network.*  
+> Capability-weighted trauma routing, multilingual bystander reporting (`English` + `ಕನ್ನಡ`), real role-based official workspaces (`108 Dispatch`, `ER Desk`, `Hospital Admin`), offline GSM-7 SMS fallback, and PM-RAHAT-style mock pre-arrival handover built for the **Bengaluru North/Northwest highway corridor** (Avalahalli / Yelahanka / NH-44 / NH-48 / Hebbal / Yeshwanthpur).
 
-> **Mandatory Simulation & Prototype Disclosure:** All hospital trauma levels, PM-RAHAT designation statuses, ER load percentages, ICU bed counts, and routing penalty weights in this repository are **SIMULATED engineering assumptions** for prototype demonstration. They do **not** represent any named hospital's real accreditation, clinical capability, live occupancy, or official PM-RAHAT empanelment. The ER handover is a **PM-RAHAT-style mock packet** and is **not** integrated with official MoRTH e-DAR, NHA, or 108 EMS systems.
+> **Mandatory Simulation & Prototype Disclosure:** All hospital trauma levels, PM-RAHAT designation statuses, ER load percentages, ICU bed counts, critical asset toggles, and routing penalty weights in this repository are **SIMULATED engineering assumptions** for prototype demonstration. They do **not** represent any named hospital's real accreditation, clinical capability, live occupancy, or official PM-RAHAT empanelment. The ER handover is a **PM-RAHAT-style mock packet** and is **not** connected to official MoRTH e-DAR, NHA, or 108 EMS systems. Role-based access is implemented for this prototype only, not an official government deployment.
 
 ---
 
 ## 1. Theme and Problem
 
-* **Selected Theme:** Emergency Care After Crashes
-* **Problem Definition:** After a serious road crash in India, ambulances and bystanders routinely transport victims to the geographically closest clinic rather than the nearest *definitive-care* hospital equipped for their injury severity, triggering avoidable inter-hospital transfers that consume the Golden Hour. Once an ambulance does reach a receiving hospital, unstructured verbal handovers and manual cashless-eligibility intake add further delay before emergency treatment begins.
+* **Selected Theme:** Emergency Care That Saves Crash Victims (Theme 3 — software only, no hardware)
+* **Problem Definition:** After a serious road crash in India, bystanders and ambulances routinely rush victims to the geographically closest clinic rather than the nearest *definitive-care* hospital equipped for their injury severity, triggering avoidable inter-hospital transfers that consume the Golden Hour. Once an ambulance reaches a hospital, unstructured verbal arrivals, uncoordinated multi-caller crash reports, stale hospital capacity information, and manual cashless-intake steps add further delay before emergency care begins.
 
 ---
 
 ## 2. Solution Overview
 
-**GoldenHour OS** is a mobile-first, three-role web application that coordinates post-crash care across a highway corridor in real time:
+**GoldenHour OS** separates public crash reporting from authenticated institutional operations across four real-time roles:
 
-1. **EMT Triage (`1. EMT Triage`):** A 15-second, 1-tap deterministic triage form (AVPU consciousness, bleeding, airway, crash mechanism) that classifies injuries into `L1` (Major Trauma), `L2` (Moderate), or `L3` (Stabilization) without relying on an LLM for medical decisions. Includes offline local queuing and a single-segment (<160-character) GSM-7 SMS fallback encoder/decoder for low-signal highway stretches.
-2. **108 Dispatch Console (`2. 108 Dispatch`):** Compares the geographically nearest hospital against the lowest **Effective Time to Definitive Care (ETDC)** hospital on an OpenStreetMap corridor map, incorporating simulated trauma tier, simulated ER congestion, simulated ICU availability, and simulated PM-RAHAT status. Includes live ER load sliders to demonstrate real-time ambulance diversion.
-3. **Receiving ER Desk (`3. ER Desk`):** Receives instant Supabase Realtime pre-arrival notifications with a live ETA countdown, structured triage card, interactive pre-arrival readiness checklist, and a **PM-RAHAT-style mock packet** pre-populated with crash GPS, timestamp, and triage summary.
-
-**Intended Users (Pilot Target):** 108 ambulance EMTs, district 108 dispatch operators, and receiving Emergency Room intake desks along Indian national and state highway corridors.
+1. **Public / Bystander Reporter (`/report`, No Login, Zero PII):** Plain-language emergency reporting in **English** and **Kannada (`ಕನ್ನಡ`)** mapped directly to our deterministic triage engine (`AVPU`, bleeding, airway, crash mechanism). Collects **zero PII** (no name, phone number, Aadhaar, or photo), works offline with an idempotent local queue and copyable `<=160`-character GSM-7 2G SMS backup code, and returns a **token-scoped private receipt** showing only the caller's own report status.
+2. **108 Dispatch Console (`/ops/dispatch`, Authenticated `dispatch` Role):** Displays corridor incidents, **spatiotemporal duplicate-report merging** (`<=300 m`, `<=10 min`) with **worst-case severity escalation**, an **Inbound 2G SMS Decoder** modal, an OpenStreetMap corridor map, a **"Why This Hospital?"** ETDC explainability waterfall, and a mandatory **Dispatcher Override Audit Log** when selecting a non-#1 hospital.
+3. **Receiving ER Desk (`/ops/er`, Authenticated `er_desk` Role, RLS-Isolated to Own Hospital):** Receives Supabase Realtime pre-arrival notifications strictly scoped to its own `hospital_id`, displaying a live ETA countdown, structured triage card, interactive pre-arrival readiness checklist, and a **PM-RAHAT-style mock packet**.
+4. **Hospital Admin (`/ops/hospital`, Authenticated `hospital_admin` Role, RLS-Isolated to Own Hospital):** Self-updates its own `SIMULATED` ER load band, Trauma ICU bed count, and 4 critical asset toggles (`CT Scan`, `Neurosurgery`, `Blood Bank`, `24x7 OT`) with a **"Confirm Status Fresh"** heartbeat that feeds data-freshness staleness penalties in routing.
+5. **Evaluator / Judge Demo Access (`/ops/login` & `/`):** One-click sign-in buttons authenticate into three real pre-seeded Supabase Auth demo accounts via a server-only API route (`/api/auth/demo-login`) whose credentials live strictly in server-side environment variables—never in client code or the repository.
 
 ---
 
@@ -32,65 +33,68 @@
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Three-Role Web UI (Next.js App Router + PWA on Vercel)"]
-        EMT["1. EMT Triage\n(1-Tap Rules + Offline Queue\n+ GSM-7 SMS Fallback)"]
-        DISP["2. 108 Dispatch Console\n(Leaflet/OSM Map + ETDC Rank\n+ Simulated ER Load Sliders)"]
-        ER["3. Receiving ER Desk\n(Live ETA Countdown + Checklist\n+ PM-RAHAT-Style Mock Packet)"]
+    subgraph Public["Public Portal (No Login, Zero PII, PWA)"]
+        REP["/report (EN + ಕನ್ನಡ)\nPlain-Language Triage +\nOffline Queue + 2G SMS Code"]
     end
 
-    subgraph Server["Serverless API Routes (Service-Role Key Server-Side Only)"]
-        API_INC["POST /api/incidents\n(Idempotent via client_offline_id)"]
-        API_DSP["POST /api/dispatch\n(Confirm Route + Create Mock Packet)"]
-        API_HND["PATCH /api/handovers/:id\n(ER Ack + Checklist State)"]
-        API_LOD["PATCH /api/hospitals/:id/load\n(Simulated ER Load & ICU Controls)"]
+    subgraph Officials["Officials Portal (Supabase Auth + Middleware + Judge Demo Access)"]
+        LOGIN["/ops/login\nEmail/Password + 1-Click Judge Demo"]
+        DISP["/ops/dispatch (role: dispatch)\nMap + ETDC Explainability +\n2G SMS Decoder + Override Audit"]
+        ER["/ops/er (role: er_desk)\nHospital-Scoped Live ETA +\nPM-RAHAT-Style Mock Packet"]
+        HADM["/ops/hospital (role: hospital_admin)\nSelf-Update SIMULATED Load,\nICU, Assets & Freshness Heartbeat"]
+    end
+
+    subgraph API["Next.js App Router APIs (Server-Side JWT + Service-Role Writes)"]
+        PUB_API["POST /api/public/reports\n(Rate-Limited 10/min + Dup Merge + Escalation)\nGET /api/public/reports/:code?token=..."]
+        AUTH_API["POST /api/auth/login | demo-login | logout\nGET /api/auth/me"]
+        OPS_API["POST /api/incidents | /api/dispatch | /api/dispatch/sms-ingest\nPATCH /api/handovers/:id | /api/hospitals/:id/load"]
     end
 
     subgraph Engine["Deterministic Core Engine (src/lib/)"]
-        TRIAGE["triageEngine.ts\n(AVPU + Bleeding + Airway + Mechanism)"]
-        ROUTE["routingEngine.ts\n(Precomputed Corridor + Haversine Fallback)"]
-        SMS["smsPayload.ts\n(<=160-char Encode / Decode)"]
-        QUEUE["offlineQueue.ts\n(Idempotent localStorage Queue)"]
+        TRI["triageEngine.ts\n(AVPU + Bleeding + Airway + Mechanism)"]
+        RTE["routingEngine.ts\n(ETDC + Asset Downgrade + Staleness + Explainability)"]
+        MRG["duplicateMerge.ts\n(<=300m, <=10m + Worst-Case Escalation)"]
+        SMS["smsPayload.ts\n(<=160-char GSM-7 Encode/Decode)"]
     end
 
-    subgraph DB["Supabase (PostgreSQL + RLS + Realtime)"]
-        T_HOSP[("hospitals\n(12 Real Locations,\nSIMULATED Statuses)")]
-        T_INC[("incidents\n(Triage + Routing Snapshot)")]
-        T_HND[("handovers\n(PM-RAHAT-Style Mock Packet)")]
+    subgraph DB["Supabase (PostgreSQL + Tightened RLS + Realtime)"]
+        T_PROF[("official_profiles")]
+        T_HOSP[("hospitals\n12 Real Locations,\nSIMULATED Statuses")]
+        T_INC[("incidents +\nincident_reports")]
+        T_HND[("handovers +\ndispatch_overrides")]
     end
 
-    EMT -->|"Online POST"| API_INC
-    EMT -.->|"Offline Dead Zone"| QUEUE
-    QUEUE -.->|"Reconnect Auto-Flush"| API_INC
-    EMT -.->|"No Data 2G Fallback"| SMS
+    REP -->|"Public Submit / Scoped Receipt"| PUB_API
+    LOGIN --> AUTH_API
+    DISP --> OPS_API
+    ER --> OPS_API
+    HADM --> OPS_API
 
-    DISP --> API_DSP
-    DISP --> API_LOD
-    ER --> API_HND
+    PUB_API --> TRI
+    PUB_API --> MRG
+    PUB_API --> RTE
+    OPS_API --> RTE
+    OPS_API --> SMS
 
-    API_INC --> TRIAGE
-    API_INC --> ROUTE
-    API_INC --> SMS
-    API_DSP --> ROUTE
+    PUB_API --> T_INC
+    OPS_API --> T_HOSP
+    OPS_API --> T_INC
+    OPS_API --> T_HND
+    AUTH_API --> T_PROF
 
-    API_INC --> T_INC
-    API_DSP --> T_INC
-    API_DSP --> T_HND
-    API_HND --> T_HND
-    API_LOD --> T_HOSP
-
-    T_HOSP -.->|"RLS Read-Only + Realtime"| Clients
-    T_INC -.->|"RLS Read-Only + Realtime"| Clients
-    T_HND -.->|"RLS Read-Only + Realtime"| Clients
+    T_HOSP -.->|"Authenticated Role-Scoped Realtime (Zero Anon Access)"| Officials
+    T_INC -.->|"Dispatch: All | ER: Own Hospital Only"| Officials
+    T_HND -.->|"Dispatch: All | ER: Own Hospital Only"| Officials
 ```
 
 ### Core Algorithmic Logic
-
-* **Deterministic Triage (`src/config/triage.ts`, `src/lib/triageEngine.ts`):** Immediate `L1` red-flag overrides trigger for `AVPU = P/U`, `SEVERE_UNCONTROLLED` bleeding, or `COMPROMISED/OBSTRUCTED` airway. Otherwise, additive points classify `>= 6` as `L1`, `3–5` as `L2`, and `0–2` as `L3`.
+* **Deterministic Triage (`src/config/triage.ts`, `src/lib/triageEngine.ts`):** Immediate `L1` red flags trigger for `AVPU = P/U`, `SEVERE_UNCONTROLLED` bleeding, or `COMPROMISED/OBSTRUCTED` airway. Otherwise, additive points classify `>= 6` as `L1`, `3–5` as `L2`, and `0–2` as `L3`.
 * **Effective Time to Definitive Care (`src/config/routing.ts`, `src/lib/routingEngine.ts`):**
-  $$\text{ETDC}(h, t) = \text{ETA}_{\text{travel}}(h) + P_{\text{congestion}}(h) + P_{\text{capability}}(h, t) + P_{\text{zero-ICU}}(h, t) + P_{\text{PM-RAHAT}}(h)$$
-  * Uses precomputed road distances/base times across 5 Bengaluru corridor zones (`src/data/corridorRoutes.ts`) and automatically falls back to Haversine distance × `1.32` circuity factor at `42 km/h` (scaled by `FREE_FLOW` 1.0×, `MODERATE` 1.25×, or `PEAK_CONGESTION` 1.55×) when a crash occurs outside precomputed anchors—zero dependency on public OSRM servers.
-  * All penalty weights are explicit, transparent engineering assumptions stored in `src/config/routing.ts` (see `evaluation.md` for ±50% sensitivity testing).
-* **Security & Sync:** Row-Level Security (`supabase/migrations/001_init.sql`) restricts browser `anon` keys to `SELECT` only (enabling Supabase Realtime across all three views). All mutations run inside Next.js server routes using `SUPABASE_SERVICE_ROLE_KEY`.
+  $$\text{ETDC}(h, t) = \text{ETA}_{\text{travel}}(h) + P_{\text{congestion}}(h) + P_{\text{capability}}(h, t) + P_{\text{zero-ICU}}(h, t) + P_{\text{staleness}}(h) + P_{\text{PM-RAHAT}}(h)$$
+  * Uses precomputed road times across 5 Bengaluru corridor zones (`src/data/corridorRoutes.ts`) with automatic Haversine (`1.32×` circuity, `42 km/h`) + traffic-multiplier fallback outside mapped anchors—zero dependency on public OSRM servers.
+  * Self-updated asset toggles dynamically downgrade effective trauma capability (e.g., turning `Neurosurgery` OFF downgrades an L1 facility to effective L2; turning `CT Scan` or `24x7 OT` OFF downgrades to effective L3).
+  * Data-freshness penalties (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m + Call ER to verify`) penalize stale hospital telemetry.
+* **Duplicate-Report Merging (`src/lib/duplicateMerge.ts`):** Reports within `<=300 m` and `<=10 min` of an open incident merge into the parent incident using worst-case severity across every triage axis (never downgrading), re-running ETDC routing automatically.
 
 ---
 
@@ -98,49 +102,54 @@ flowchart LR
 
 ### Prerequisites
 * Node.js 20+ and npm
-* A free [Supabase](https://supabase.com) project (for live database + Realtime)
+* A free [Supabase](https://supabase.com) project (PostgreSQL + Auth + Realtime)
 
-### Local Setup
-```bash
-# 1. Install dependencies
+### Local Setup (Windows PowerShell — run one command at a time)
+```powershell
 npm install
-
-# 2. Create environment file
-cp .env.example .env.local
+copy .env.example .env.local
 ```
 
-Populate `.env.local`:
+Populate `.env.local` (never commit `.env.local`; never prefix server secrets with `NEXT_PUBLIC_`):
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SERVICE_ROLE_KEY
+
+# Server-only Judge Demo Account credentials (also set in Vercel Production & Preview)
+DEMO_DISPATCH_EMAIL=demo-dispatch@goldenhour.local
+DEMO_DISPATCH_PASSWORD=YOUR_STRONG_PASSWORD_1
+DEMO_ER_EMAIL=demo-er-sparsh@goldenhour.local
+DEMO_ER_PASSWORD=YOUR_STRONG_PASSWORD_2
+DEMO_HOSPITAL_ADMIN_EMAIL=demo-admin-sparsh@goldenhour.local
+DEMO_HOSPITAL_ADMIN_PASSWORD=YOUR_STRONG_PASSWORD_3
 ```
 
-```bash
-# 3. Initialize database schema, RLS policies, and Realtime publication
-# Copy and run supabase/migrations/001_init.sql in the Supabase SQL Editor.
+Run SQL migrations in **Supabase → SQL Editor** in order:
+1. `supabase/migrations/001_init.sql`
+2. `supabase/migrations/002_auth_and_upgrades.sql`
+3. `supabase/migrations/003_stage2_public_reports.sql`
+4. `supabase/migrations/004_stage3_verify.sql`
 
-# 4. Seed the 12 Bengaluru corridor hospitals (with SIMULATED operational fields)
+Then seed hospitals, seed the 3 demo auth accounts, run tests/evaluation, and start the app:
+```powershell
 npm run seed
-
-# 5. Run all 19 unit tests and the 6-preset simulation evaluation
+npm run seed:demo
 npm test
 npm run evaluate
-
-# 6. Start the development server
 npm run dev
 ```
 
-Open `http://localhost:3000`. Use the top-bar **Role Switcher** (`1. EMT Triage` / `2. 108 Dispatch` / `3. ER Desk`) and the **Simulate Highway Crash** dropdown (6 presets) to test the full workflow without signing in.
+Open `http://localhost:3000`. Use `/report` for unauthenticated multilingual bystander reporting, or click any **Evaluator / Judge Demo Access** button to enter the real authenticated `/ops/dispatch`, `/ops/er`, or `/ops/hospital` workspaces.
 
 ---
 
 ## 5. Data, Components, Sources, and Credits
 
 ### Corridor Dataset (`supabase/seed.ts`)
-* **12 real hospital names and street addresses** spanning Avalahalli, Yelahanka, NH-44 (Bellary Road / Hebbal / Devanahalli), Mathikere Link Road, and NH-48 (Chikkabanavara / Yeshwanthpur).
-* **Coordinate Flag:** Rows are marked `coord_verified: false` to transparently flag approximate corridor coordinates prior to field rooftop pin verification.
-* **Simulated Status Flag:** `is_simulated_status: true` is enforced across the database and rendered with a `SIMULATED` badge on every trauma level, PM-RAHAT status, ER load %, and ICU bed value in the UI.
+* **12 real hospital names and addresses** along Avalahalli, Yelahanka, NH-44 (Bellary Rd / Hebbal / Devanahalli), Mathikere Link Road, and NH-48 (Chikkabanavara / Yeshwanthpur).
+* **Coordinate Flag:** Marked `coord_verified: false` until final rooftop pin check on Google Maps.
+* **Simulated Status Flag:** `is_simulated_status: true` is enforced across the database and rendered with a `SIMULATED` badge on every trauma level, PM-RAHAT status, ER load %, ICU count, and asset toggle in the UI.
 
 ### Verified Evidence Sources Table
 
@@ -153,46 +162,49 @@ Open `http://localhost:3000`. Use the top-bar **Role Switcher** (`1. EMT Triage`
 | **Avalahalli corridor anchor coordinates** | Avalahalli, Bengaluru reference point at **13.1365° N, 77.5646° E**. | Housing.com (Avalahalli Pin Code 560049) | https://housing.com/pin-code/avalahalli-bangalore-pin-code-560049 |
 
 ### Credits (Libraries, Datasets, and AI Tools)
-* **Web Framework & Language:** Next.js (`15.x`), React (`19`), TypeScript (`5.7`), Tailwind CSS (`3.4`), PostCSS, Autoprefixer, Lucide React (`lucide-react`).
-* **Database, Realtime & Hosting:** Supabase (`@supabase/supabase-js`, PostgreSQL, Row-Level Security, Realtime), Vercel.
+* **Web Framework & UI:** Next.js (`15.x`), React (`19`), TypeScript (`5.7`), Tailwind CSS (`3.4`), PostCSS, Autoprefixer, Lucide React (`lucide-react`).
+* **Database, Auth, Realtime & Hosting:** Supabase (`@supabase/supabase-js`, PostgreSQL, Row-Level Security, Supabase Auth, Realtime), Vercel.
 * **Mapping & Geodata:** Leaflet (`1.9.4`), OpenStreetMap tile contributors (`© OpenStreetMap contributors`, ODbL).
 * **Testing & Tooling:** Vitest (`2.1`), `tsx`, `dotenv`.
-* **Evidence & Reference Datasets:** Public peer-reviewed EMS studies hosted on PubMed Central (`PMC10692338`, `PMC11006027`), official MoRTH/PIB and NMC/MoHFW circulars, Housing.com Avalahalli reference coordinates, and publicly listed Bengaluru hospital names/addresses (paired strictly with simulated operational attributes).
-* **AI Tool Attribution:** Google Gemini was used as an engineering collaborator for architecture planning, code generation, unit test scaffolding, and documentation drafting. All code, tests, routing weights, and source verifications were executed, audited, and validated by the team.
+* **Evidence & Reference Data:** PubMed Central peer-reviewed Indian EMS studies (`PMC10692338`, `PMC11006027`), MoRTH/PIB and NMC/MoHFW circulars, Housing.com Avalahalli reference coordinates, and publicly listed Bengaluru hospital names/addresses paired strictly with simulated operational attributes.
+* **AI Tool Attribution:** Google Gemini was used as a software engineering collaborator for architecture design, code generation, test scaffolding, Kannada UI phrasing, and documentation drafting. Every file, test, build, and deployment step was run and verified by Team asymptote.
 
 ---
 
 ## 6. Results and Where It Fails
 
-### Automated Tests & Simulation Summary
-* **Unit Tests (`npm test`):** **19 / 19 passed** (`1.08s`, `tests/coreEngine.test.ts`), covering all 11 deterministic triage rules (L1 red flags, additive L1 escalation, L2, L3), L1 transfer avoidance, L3 local stabilization without unnecessary bypass, deterministic ETDC tie-breaking, all-hospitals-full overload handling, missing-L1 graceful degradation, Haversine fallback outside corridor zones, GSM-7 SMS encode/decode round-trip, and offline queue idempotency.
-* **Scenario Evaluation (`npm run evaluate`, see `evaluation.md` for full output):**
-  * Across 6 simulated Bengaluru corridor presets (baseline assumed penalty weights): **Mean simulated ETDC improvement = 19.45 min**, **Median = 17.95 min**, **Capability Match Rate = 3/6 (Nearest) → 6/6 (Recommended)**, **Simulated Secondary Transfers Avoided = 3/6**.
-  * Sensitivity test varying all penalty weights by **±50%**: Mean simulated ETDC saved ranges from **7.75 min (-50%)** to **19.45 min (baseline)** to **31.38 min (+50%)**, with **5/6** hospital recommendations remaining identical across the entire range.
+### Automated Tests & Simulation Summary (See `evaluation.md` for Full Tables)
+* **Unit Tests (`npm test`):** **34 / 34 tests passing** across `tests/coreEngine.test.ts` (19 tests), `tests/stage2.test.ts` (9 tests: duplicate merge, boundary checks, worst-case escalation, 2G SMS routing, sliding-window rate limiter), and `tests/stage3.test.ts` (6 tests: staleness tiers, stale-hospital diversion, neurosurgery/CT asset downgrades, additive explainability math, ±50% staleness weight scaling).
+* **Baseline Corridor Simulation (`npm run evaluate`, 6 presets, SIMULATED data & assumed weights):**
+  * Mean / Median simulated ETDC improvement: **19.45 min / 17.95 min** (ranges `7.75 / 19.45 / 31.38 min` mean across `-50% / baseline / +50%` penalty weights; **5/6** hospital selections remain stable).
+  * Capability match rate: **3/6 (Nearest) → 6/6 (Recommended)**; simulated secondary transfers avoided: **3/6**.
+  * Scenarios 1 and 6 show **0.0 min** improvement by design (nearest hospital is already clinically adequate and optimal).
+* **Stage 3 Stress Tests (SIMULATION RESULTS):** Confirmed automatic diversion from `Sparsh Hospital Yelahanka` (`L1`) to `Aster CMI Hospital` (`L1`, `24.0m`) when Sparsh data becomes 5 hours stale (`26.0m`), when Neurosurgery is toggled OFF (`35.0m`), or when CT Scan is toggled OFF (`56.0m`); and confirmed `L3 -> L1` escalation via duplicate-report merging (`42.5m` simulated ETDC saved).
 
 ### Where It Fails (Honest Limitations & Failure Modes)
-1. **Stale hospital data:** Real-time ER occupancy and ICU bed counts decay quickly during mass-casualty events or shift changes. If an ER desk stops updating its status, the routing engine can route ambulances toward a newly saturated hospital.
-2. **GPS drift and urban canyons:** Browser geolocation under flyovers, dense foliage, or poor rural GNSS locks can drift by tens to hundreds of meters, shifting zone matching or misplacing a highway crash on the wrong side of a divided carriageway.
-3. **Untrained bystander triage:** While the 1-tap AVPU/bleeding/airway UI is built for speed, panicked or untrained bystanders may misclassify internal bleeding or compromised airways, causing under-triage (`L1` logged as `L3`) or over-triage.
-4. **Static traffic estimates:** The prototype uses precomputed base times and three manual traffic multipliers (`1.0x`, `1.25x`, `1.55x`) plus a straight-line Haversine circuity fallback (`1.32×`, `42 km/h`). It does not account for live road closures, railway crossings, waterlogging, or sudden accident-induced gridlock.
-5. **No real e-DAR or 108 integration:** The ER handover is a **PM-RAHAT-style mock packet**; it does not authenticate with MoRTH's e-DAR police verification portal, NHA cashless claim APIs, or state 108 CAD dispatch servers. Similarly, the SMS fallback string must be manually copied and sent over native SMS in this web PoC.
-6. **Not clinically validated:** The triage score thresholds (`L1 >= 6`, `L2 = 3–5`) and ETDC penalty weights (`+24/+45 min` capability mismatch, `+6/+16/+35 min` congestion) are prototype engineering assumptions—not peer-reviewed or regulator-approved clinical protocols.
-7. **Simulated hospital statuses (not real accreditation):** Every hospital's trauma level (`L1/L2/L3`), PM-RAHAT status (`DESIGNATED/LITE/NON_DESIGNATED`), ER load, ICU count, and surgical/CT capability flags in `supabase/seed.ts` are **SIMULATED** for testing and do not reflect the actual NABH/trauma accreditation or live capabilities of those Bengaluru hospitals.
+1. **Stale hospital data:** While Stage 3 adds a `+6m` (`>2h`) and `+15m + Call ER` (`>4h`) staleness penalty, a hospital can still saturate inside a 2-hour window during a mass-casualty event if shift staff do not update `/ops/hospital`.
+2. **GPS drift and divided highways:** Browser GNSS under flyovers or weak rural locks can drift, occasionally shifting a crash across a divided highway carriageway or slightly outside the 300 m duplicate-merge radius.
+3. **Untrained bystander triage:** Even with plain-language English/Kannada prompts, distressed bystanders can miss internal hemorrhage or overestimate minor bleeding. Duplicate-report worst-case merging mitigates under-triage only when a second observer reports more severe signs.
+4. **Static traffic estimates:** Precomputed corridor base times and 3 manual traffic multipliers (`1.0x`, `1.25x`, `1.55x`) plus Haversine fallback (`1.32×`, `42 km/h`) do not reflect live road closures, railway gates, or sudden accident gridlock.
+5. **No real e-DAR, NHA, or 108 CAD integration:** The ER handover is a **PM-RAHAT-style mock packet**, not connected to MoRTH e-DAR police verification or NHA claims. The 2G SMS code must be manually copied and texted in this web PoC (no native Android SMS bridge).
+6. **In-memory public rate limiter:** `src/lib/rateLimit.ts` throttles bursts per serverless instance (`10 req/min/IP`); a multi-region production rollout would replace it with Redis/edge WAF rate limiting.
+7. **Not clinically validated:** Triage thresholds (`L1 >= 6`, `L2 = 3–5`) and all ETDC penalty weights are engineering assumptions requiring trauma-surgeon validation during a shadow-mode pilot.
+8. **Simulated hospital statuses (not real accreditation):** Every hospital's trauma tier, PM-RAHAT designation, ER load, ICU count, and asset availability in `supabase/seed.ts` are **SIMULATED** for testing and do not reflect those hospitals' real accreditation or live capacity.
 
 ---
 
 ## 7. Demo and Pitch Links
 
-* **Live Web App (Vercel):** `TODO: Paste deployed Vercel URL`
-* **2-Minute Demo Video (Google Drive, view access enabled):** `TODO: Paste Google Drive demo video link`
-* **Pitch Deck (<=10 slides PDF/PPT, Google Drive):** `TODO: Paste Google Drive pitch deck link`
+* **Live Web App (Vercel):** `TODO: Update with final v2 Vercel URL (v1 live: https://goldenhour-os.vercel.app)`
+* **2-Minute Demo Video (Google Drive, viewer access enabled):** `TODO: Paste verified incognito-accessible Google Drive link`
+* **Pitch Deck (<=10 slides PDF/PPT, Google Drive):** `TODO: Paste verified incognito-accessible Google Drive link`
 * **Idea Submission Document:** `idea_document.md`
-* **Full Simulation Evaluation Report:** `evaluation.md`
+* **Full Evaluation Report:** `evaluation.md`
 * **Pilot Deployment Plan:** `pilot_plan.md`
 
 ---
 
-## 8. Team
+## 8. Team (asymptote)
 
-* `TODO: Member 1 Name — Role & Exact Contributions (e.g., Core Triage/Routing Engine, Supabase Schema, Testing)`
-* `TODO: Member 2 Name — Role & Exact Contributions (if applicable)`
+* **Chaitanya** (Team Lead, Bengaluru) — System architecture, deterministic triage & ETDC routing engine, Supabase Auth/RLS security model, full-stack Next.js implementation, testing, and deployment.
+* `TODO: Teammate 2 Name — Role & Exact Contributions`

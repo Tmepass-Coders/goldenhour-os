@@ -19,6 +19,10 @@ export type CrashMechanism =
   | 'PEDESTRIAN_STRUCK'
   | 'EJECTION_OR_ROLLOVER';
 
+export type OfficialRole = 'dispatch' | 'er_desk' | 'hospital_admin';
+export type ReportLanguage = 'en' | 'kn';
+export type FreshnessStatus = 'FRESH' | 'STALE' | 'CRITICAL_STALE';
+
 export interface HospitalCapabilities {
   ct_scan: boolean;
   neurosurgery: boolean;
@@ -43,6 +47,7 @@ export interface HospitalRecord {
   sim_er_load_pct: number;
   sim_icu_beds_available: number;
   sim_capabilities: HospitalCapabilities;
+  status_updated_at?: string;
 }
 
 export interface TriageInput {
@@ -65,6 +70,12 @@ export interface CongestionTier {
   penaltyMin: number;
 }
 
+export interface StalenessTier {
+  maxAgeMinutes: number;
+  penaltyMin: number;
+  status: FreshnessStatus;
+}
+
 export interface RoutingConfig {
   fallback: {
     roadCircuityFactor: number;
@@ -75,6 +86,7 @@ export interface RoutingConfig {
   congestionPenaltyMinutes: readonly CongestionTier[];
   capabilityMismatchPenaltyMin: Record<TraumaLevelNum, Record<TraumaLevelNum, number>>;
   zeroIcuBedsPenaltyForL1Min: number;
+  stalenessPenaltyMinutes: readonly StalenessTier[];
   pmRahatPenaltyMin: Record<PmRahatStatus, number>;
   precomputedZoneMatchRadiusKm: number;
 }
@@ -90,10 +102,17 @@ export interface HospitalRouteEvaluation {
   congestionPenaltyMin: number;
   capabilityPenaltyMin: number;
   zeroIcuPenaltyMin: number;
+  stalenessPenaltyMin: number;
   pmRahatPenaltyMin: number;
   etdcMin: number;
+  effectiveTraumaLevel: TraumaLevelNum;
+  capabilityDowngraded: boolean;
+  missingCriticalAssets: string[];
+  statusAgeMinutes: number;
+  freshnessStatus: FreshnessStatus;
   capabilityMatch: boolean;
   isOverloaded: boolean;
+  explanation: string;
 }
 
 export interface RoutingDecision {
@@ -106,6 +125,7 @@ export interface RoutingDecision {
   rankedHospitals: HospitalRouteEvaluation[];
   etdcSavedMin: number;
   avoidedTransfer: boolean;
+  recommendationSummary: string;
   warnings: string[];
 }
 
@@ -115,6 +135,8 @@ export interface HospitalOverride {
   sim_icu_beds_available?: number;
   sim_trauma_level?: TraumaLevelNum;
   sim_pm_rahat_status?: PmRahatStatus;
+  sim_capabilities?: Partial<HospitalCapabilities>;
+  status_updated_at?: string;
 }
 
 export interface CrashPreset {
@@ -158,6 +180,7 @@ export interface OfflineIncidentPayload {
   trafficRegime: TrafficRegime;
   triageInput: TriageInput;
   smsPayload: string;
+  language?: ReportLanguage;
 }
 
 export interface QueuedIncidentItem {

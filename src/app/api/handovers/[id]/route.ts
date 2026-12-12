@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireOfficial } from '../../../../lib/authServer';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import type { ChecklistItem, HandoverRow } from '../../../../types/db';
 
@@ -10,6 +11,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const auth = await requireOfficial(request, ['er_desk']);
+    if (!auth.ok) return auth.response;
+
     const { id } = await context.params;
     if (!UUID_REGEX.test(id)) {
       return NextResponse.json({ error: 'Invalid handover UUID.' }, { status: 400 });
@@ -29,6 +33,15 @@ export async function PATCH(
     }
 
     const handover = existing as HandoverRow;
+
+    // Enforce strict hospital isolation: ER Desk can only modify handovers assigned to their own hospital.
+    if (handover.hospital_id !== auth.official.profile.hospital_id) {
+      return NextResponse.json(
+        { error: 'Forbidden: ER Desk may only update handovers assigned to its own hospital.' },
+        { status: 403 }
+      );
+    }
+
     const updates: Record<string, unknown> = {};
 
     if (typeof body?.acknowledgedByEr === 'boolean') {
