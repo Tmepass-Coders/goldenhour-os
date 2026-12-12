@@ -4,19 +4,40 @@ import type {
   BleedingState,
   CrashMechanism,
   HospitalRecord,
+  OfficialRole,
   TriageLevel,
 } from './index';
 
 export interface HospitalRow extends HospitalRecord {
   id: string;
+  status_updated_at: string;
   updated_at: string;
+}
+
+export interface OfficialProfileRow {
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: OfficialRole;
+  hospital_id: string | null;
+  is_demo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EscalationEntry {
+  at: string;
+  report_code: string;
+  from_level: TriageLevel;
+  to_level: TriageLevel;
+  reason: string;
 }
 
 export interface IncidentRow {
   id: string;
   incident_code: string;
   client_offline_id: string | null;
-  source_mode: 'live' | 'simulated_crash' | 'offline_sync' | 'sms_fallback';
+  source_mode: 'live' | 'public_report' | 'simulated_crash' | 'offline_sync' | 'sms_fallback';
   crash_lat: number;
   crash_lng: number;
   corridor_zone: string;
@@ -34,6 +55,8 @@ export interface IncidentRow {
   nearest_hospital_id: string | null;
   recommended_etdc_min: number | null;
   nearest_etdc_min: number | null;
+  report_count: number;
+  escalation_log: EscalationEntry[];
   routing_snapshot: Array<{
     hospital_id: string;
     hospital_code: string;
@@ -45,6 +68,48 @@ export interface IncidentRow {
   }>;
   created_at: string;
   updated_at: string;
+}
+
+export interface IncidentReportRow {
+  id: string;
+  incident_id: string;
+  report_code: string;
+  reporter_token: string;
+  client_offline_id: string | null;
+  source_mode: 'public_report' | 'emt_live' | 'simulated_crash' | 'offline_sync' | 'sms_fallback';
+  language: 'en' | 'kn';
+  crash_lat: number;
+  crash_lng: number;
+  location_label: string;
+  avpu: AvpuState;
+  bleeding: BleedingState;
+  airway: AirwayState;
+  mechanism: CrashMechanism;
+  triage_level: TriageLevel;
+  triage_score: number;
+  merged_into_existing: boolean;
+  triggered_escalation: boolean;
+  created_at: string;
+}
+
+export type OverrideReasonCode =
+  | 'ROAD_BLOCKED'
+  | 'HOSPITAL_DIVERSION_BY_PHONE'
+  | 'CLINICIAN_DIRECTIVE'
+  | 'AMBULANCE_PROXIMITY'
+  | 'OTHER';
+
+export interface DispatchOverrideRow {
+  id: string;
+  incident_id: string;
+  dispatcher_user_id: string;
+  recommended_hospital_id: string;
+  chosen_hospital_id: string;
+  recommended_etdc_min: number;
+  chosen_etdc_min: number;
+  reason_code: OverrideReasonCode;
+  notes: string | null;
+  created_at: string;
 }
 
 export interface ChecklistItem {

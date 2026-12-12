@@ -2,11 +2,27 @@
 
 import dynamic from 'next/dynamic';
 import { useMemo, useState } from 'react';
-import { AlertCircle, ArrowRight, CheckCircle2, ShieldAlert } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  ShieldAlert,
+  TrendingUp,
+  Users,
+  X,
+} from 'lucide-react';
 import { rankHospitalsForCrash } from '../lib/routingEngine';
 import { SimulatedBadge } from './SimulatedBadge';
+import { WhyThisHospitalCard } from './WhyThisHospitalCard';
 import type { TrafficRegime } from '../types';
-import type { HospitalRow, IncidentRow } from '../types/db';
+import type {
+  DispatchOverrideRow,
+  HospitalRow,
+  IncidentRow,
+  OverrideReasonCode,
+} from '../types/db';
 
 const CorridorMap = dynamic(() => import('./CorridorMap'), {
   ssr: false,
@@ -17,18 +33,30 @@ const CorridorMap = dynamic(() => import('./CorridorMap'), {
   ),
 });
 
+const OVERRIDE_REASONS: Array<{ code: OverrideReasonCode; label: string }> = [
+  { code: 'ROAD_BLOCKED', label: 'Road blocked / heavy corridor incident' },
+  { code: 'HOSPITAL_DIVERSION_BY_PHONE', label: 'Hospital confirmed diversion by phone' },
+  { code: 'CLINICIAN_DIRECTIVE', label: 'Clinician / medical officer directive' },
+  { code: 'AMBULANCE_PROXIMITY', label: 'Ambulance already adjacent to facility' },
+  { code: 'OTHER', label: 'Other operational reason' },
+];
+
 interface DispatchViewProps {
   incidents: IncidentRow[];
   selectedIncidentId: string | null;
   onSelectIncident: (id: string) => void;
   hospitals: HospitalRow[];
+  overrides: DispatchOverrideRow[];
   onConfirmDispatch: (params: {
     incidentId: string;
     hospitalId: string;
     etaMinutes: number;
     trafficRegime: TrafficRegime;
+    overrideReasonCode?: OverrideReasonCode;
+    overrideNotes?: string;
   }) => Promise<void>;
-  onUpdateHospitalLoad: (hospitalId: string, loadPct: number, icuBeds: number) => Promise<void>;
+  onUpdateHospitalLoad?: (hospitalId: string, loadPct: number, icuBeds: number) => Promise<void>;
+  allowDemoLoadSliders?: boolean;
 }
 
 export function DispatchView({
@@ -36,13 +64,24 @@ export function DispatchView({
   selectedIncidentId,
   onSelectIncident,
   hospitals,
+  overrides,
   onConfirmDispatch,
   onUpdateHospitalLoad,
+  allowDemoLoadSliders = false,
 }: DispatchViewProps) {
   const [trafficRegime, setTrafficRegime] = useState<TrafficRegime>('MODERATE');
   const [dispatchingId, setDispatchingId] = useState<string | null>(null);
   const [updatingHospId, setUpdatingHospId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Override reason modal state (when dispatcher picks a non-#1 hospital)
+  const [pendingOverride, setPendingOverride] = useState<{
+    hospital: HospitalRow;
+    etaMinutes: number;
+    etdcMin: number;
+  } | null>(null);
+  const [overrideReason, setOverrideReason] = useState<OverrideReasonCode>('ROAD_BLOCKED');
+  const [overrideNotes, setOverrideNotes] = useState('');
 
   const activeIncident = useMemo(
     () => incidents.find((i) => i.id === selectedIncidentId) ?? incidents[0] ?? null,
@@ -65,21 +104,42 @@ export function DispatchView({
     });
   }, [activeIncident, hospitals, trafficRegime]);
 
-  async function handleDispatch(hospitalId: string, etaMinutes: number) {
+  const hospitalNameById = useMemo(
+    () => new Map(hospitals.map((h) => [h.id, h.name])),
+    [hospitals]
+  );
+
+  const activeOverrides = useMemo(
+    () => (activeIncident ? overrides.filter((o) => o.incident_id === activeIncident.id) : []),
+    [overrides, activeIncident]
+  );
+
+  async function executeDispatch(params: {
+    hospitalId: string;
+    etaMinutes: number;
+    overrideReasonCode?: OverrideReasonCode;
+    overrideNotes?: string;
+  }) {
     if (!activeIncident) return;
     setBanner(null);
-    setDispatchingId(hospitalId);
+    setDispatchingId(params.hospitalId);
     try {
       await onConfirmDispatch({
         incidentId: activeIncident.id,
-        hospitalId,
-        etaMinutes,
+        hospitalId: params.hospitalId,
+        etaMinutes: params.etaMinutes,
         trafficRegime,
+        overrideReasonCode: params.overrideReasonCode,
+        overrideNotes: params.overrideNotes,
       });
       setBanner({
         type: 'ok',
-        text: 'Dispatch confirmed. PM-RAHAT-style mock pre-arrival handover transmitted to ER Desk.',
+        text: params.overrideReasonCode
+          ? `Override logged (${params.overrideReasonCode}) and PM-RAHAT-style mock pre-arrival handover transmitted to ER Desk.`
+          : 'Dispatch confirmed. PM-RAHAT-style mock pre-arrival handover transmitted to the assigned ER Desk.',
       });
+      setPendingOverride(null);
+      setOverrideNotes('');
     } catch (err) {
       setBanner({
         type: 'err',
@@ -91,6 +151,7 @@ export function DispatchView({
   }
 
   async function handleSliderCommit(hosp: HospitalRow, newLoad: number, newIcu: number) {
+    if (!onUpdateHospitalLoad) return;
     setUpdatingHospId(hosp.id);
     setBanner(null);
     try {
@@ -110,8 +171,8 @@ export function DispatchView({
       <div className="rounded-lg border border-slate-300 bg-white p-8 text-center">
         <p className="text-sm font-bold text-slate-900">No Active Incidents Yet</p>
         <p className="mt-1 text-xs text-slate-600">
-          Use <strong>Simulate Highway Crash</strong> in the top bar or submit a case from{' '}
-          <strong>1. EMT Triage</strong>.
+          Use <strong>Simulate Highway Crash</strong>, click <strong>Ingest 2G SMS</strong>, or
+          submit a bystander report at <strong>/report</strong>.
         </p>
       </div>
     );
@@ -120,10 +181,14 @@ export function DispatchView({
   const near = liveDecision.nearestHospital;
   const rec = liveDecision.recommendedHospital;
   const recRow = rec.hospital as HospitalRow;
+  const reportCount = activeIncident.report_count ?? 1;
+  const escalations = Array.isArray(activeIncident.escalation_log)
+    ? activeIncident.escalation_log
+    : [];
 
   return (
     <div className="space-y-5">
-      {/* Incident Bar + Traffic Toggle */}
+      {/* Incident Bar + Report Count Badge + Traffic Toggle */}
       <div className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="incident-select" className="text-xs font-bold uppercase text-slate-700">
@@ -137,13 +202,33 @@ export function DispatchView({
           >
             {incidents.map((inc) => (
               <option key={inc.id} value={inc.id}>
-                {inc.incident_code} — {inc.triage_level} — {inc.location_label} ({inc.status})
+                {inc.incident_code} — {inc.triage_level}
+                {(inc.report_count ?? 1) > 1 ? ` [${inc.report_count} reports]` : ''} —{' '}
+                {inc.location_label} ({inc.status})
               </option>
             ))}
           </select>
+
           <span className="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
             {liveDecision.routeSource}
           </span>
+
+          <span
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-bold ${
+              reportCount > 1
+                ? 'border-blue-700 bg-blue-50 text-blue-950'
+                : 'border-slate-300 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <Users className="h-3 w-3" />
+            {reportCount} {reportCount === 1 ? 'Report' : 'Reports Merged'}
+          </span>
+
+          {activeIncident.source_mode === 'sms_fallback' && (
+            <span className="rounded border border-amber-700 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-950">
+              2G SMS INGEST
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -160,6 +245,26 @@ export function DispatchView({
           </select>
         </div>
       </div>
+
+      {/* Worst-Case Severity Escalation Banner */}
+      {escalations.length > 0 && (
+        <div className="rounded-md border-2 border-red-700 bg-red-50 p-3 text-xs text-red-950">
+          <div className="flex items-center gap-2 font-bold">
+            <TrendingUp className="h-4 w-4 shrink-0 text-red-800" />
+            <span>
+              Worst-Case Severity Escalation Triggered ({escalations.length}{' '}
+              {escalations.length === 1 ? 'event' : 'events'})
+            </span>
+          </div>
+          <ul className="mt-1.5 space-y-1 font-mono text-[11px]">
+            {escalations.map((ev, idx) => (
+              <li key={`${ev.report_code}-${idx}`}>
+                • {ev.from_level} → {ev.to_level} via {ev.report_code}: {ev.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {banner && (
         <div
@@ -186,7 +291,6 @@ export function DispatchView({
 
       {/* Nearest vs Recommended Comparison Cards */}
       <div className="grid gap-4 md:grid-cols-12">
-        {/* Nearest (Baseline / Potentially Wrong) */}
         <div className="rounded-lg border border-red-300 bg-white p-4 md:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wide text-red-800">
@@ -204,7 +308,13 @@ export function DispatchView({
           </div>
           <h3 className="mt-2 text-base font-bold text-slate-950">{near.hospital.name}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <SimulatedBadge label={`SIMULATED L${near.hospital.sim_trauma_level}`} />
+            <SimulatedBadge
+              label={
+                near.capabilityDowngraded
+                  ? `SIM L${near.hospital.sim_trauma_level} -> EFF L${near.effectiveTraumaLevel}`
+                  : `SIMULATED L${near.effectiveTraumaLevel}`
+              }
+            />
             <SimulatedBadge label={`SIMULATED ${near.hospital.sim_pm_rahat_status}`} />
             <SimulatedBadge label={`SIMULATED ER ${near.hospital.sim_er_load_pct}%`} />
           </div>
@@ -260,7 +370,7 @@ export function DispatchView({
           </div>
           <h3 className="mt-2 text-base font-bold text-slate-950">{rec.hospital.name}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <SimulatedBadge label={`SIMULATED L${rec.hospital.sim_trauma_level}`} />
+            <SimulatedBadge label={`SIMULATED L${rec.effectiveTraumaLevel}`} />
             <SimulatedBadge label={`SIMULATED ${rec.hospital.sim_pm_rahat_status}`} />
             <SimulatedBadge
               label={`SIMULATED ER ${rec.hospital.sim_er_load_pct}% / ICU ${rec.hospital.sim_icu_beds_available}`}
@@ -283,7 +393,9 @@ export function DispatchView({
           <button
             type="button"
             disabled={dispatchingId !== null}
-            onClick={() => handleDispatch(recRow.id, rec.travelEtaMin)}
+            onClick={() =>
+              executeDispatch({ hospitalId: recRow.id, etaMinutes: rec.travelEtaMin })
+            }
             className="mt-4 w-full rounded-md bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
           >
             {dispatchingId === recRow.id
@@ -293,7 +405,10 @@ export function DispatchView({
         </div>
       </div>
 
-      {/* Map + Live ER Load Sliders */}
+      {/* Stage 3: "Why This Hospital?" Explainability Waterfall */}
+      <WhyThisHospitalCard decision={liveDecision} />
+
+      {/* Map + Live Ranked Hospitals */}
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <CorridorMap
@@ -309,34 +424,32 @@ export function DispatchView({
         <div className="rounded-lg border border-slate-300 bg-white p-4 lg:col-span-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-950">
-                Live Ranked Corridor Hospitals &amp; ER Load Controls
-              </h3>
+              <h3 className="text-sm font-bold text-slate-950">Live Ranked Corridor Hospitals</h3>
               <p className="text-[11px] text-slate-600">
-                Drag any simulated ER load slider to 95-100% to trigger real-time diversion across
-                all open views.
+                Choosing any non-#1 hospital opens the mandatory Dispatcher Override Audit prompt.
               </p>
             </div>
-            <SimulatedBadge label="ALL LOADS SIMULATED" />
+            <SimulatedBadge label="ALL STATUSES SIMULATED" />
           </div>
 
           <div className="max-h-96 space-y-2.5 overflow-y-auto pr-1">
             {liveDecision.rankedHospitals.map((item, idx) => {
               const row = item.hospital as HospitalRow;
               const isSelected = activeIncident.selected_hospital_id === row.id;
+              const isTopRec = idx === 0;
 
               return (
                 <div
                   key={row.id}
                   className={`rounded-md border p-3 text-xs ${
-                    idx === 0
+                    isTopRec
                       ? 'border-emerald-700 bg-emerald-50/40'
                       : 'border-slate-200 bg-white'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono font-bold text-slate-500">#{idx + 1}</span>
                         <span className="font-bold text-slate-950">{row.name}</span>
                         {isSelected && (
@@ -344,87 +457,268 @@ export function DispatchView({
                             ASSIGNED
                           </span>
                         )}
+                        {item.capabilityDowngraded && (
+                          <span className="rounded bg-red-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-red-900">
+                            EFF L{item.effectiveTraumaLevel} (NO {item.missingCriticalAssets.join('/')})
+                          </span>
+                        )}
+                        {item.freshnessStatus !== 'FRESH' && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-violet-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-violet-950">
+                            <Clock className="h-2.5 w-2.5" />
+                            {item.freshnessStatus === 'CRITICAL_STALE'
+                              ? `CALL ER (+${item.stalenessPenaltyMin}m)`
+                              : `STALE (+${item.stalenessPenaltyMin}m)`}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <SimulatedBadge label={`SIM L${row.sim_trauma_level}`} />
                         <SimulatedBadge label={`SIM ${row.sim_pm_rahat_status}`} />
+                        <SimulatedBadge
+                          label={`SIM ER ${row.sim_er_load_pct}% / ICU ${row.sim_icu_beds_available}`}
+                        />
                         <span className="font-mono text-[11px] text-slate-700">
                           ETA {item.travelEtaMin}m • ETDC <strong>{item.etdcMin}m</strong>
                         </span>
                       </div>
+                      <p className="mt-1 font-mono text-[10px] text-slate-500">
+                        {item.explanation}
+                      </p>
                     </div>
 
                     <button
                       type="button"
                       disabled={dispatchingId !== null}
-                      onClick={() => handleDispatch(row.id, item.travelEtaMin)}
-                      className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-900 hover:bg-slate-100"
+                      onClick={() => {
+                        if (isTopRec) {
+                          executeDispatch({ hospitalId: row.id, etaMinutes: item.travelEtaMin });
+                        } else {
+                          setPendingOverride({
+                            hospital: row,
+                            etaMinutes: item.travelEtaMin,
+                            etdcMin: item.etdcMin,
+                          });
+                        }
+                      }}
+                      className={`rounded border px-2.5 py-1 text-[11px] font-semibold ${
+                        isTopRec
+                          ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800'
+                          : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
+                      }`}
                     >
-                      Dispatch Here
+                      {isTopRec ? 'Dispatch #1' : 'Override & Dispatch'}
                     </button>
                   </div>
 
-                  {/* Live ER Load Slider + ICU Toggle */}
-                  <div className="mt-2.5 grid gap-2 border-t border-slate-200 pt-2 sm:grid-cols-12 sm:items-center">
-                    <div className="sm:col-span-8">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-slate-700">
-                          SIMULATED ER Load: <strong>{row.sim_er_load_pct}%</strong>
-                        </span>
-                        <span className="font-mono text-[10px] text-slate-500">
-                          Congestion +{item.congestionPenaltyMin}m
-                        </span>
+                  {allowDemoLoadSliders && onUpdateHospitalLoad && (
+                    <div className="mt-2.5 grid gap-2 border-t border-slate-200 pt-2 sm:grid-cols-12 sm:items-center">
+                      <div className="sm:col-span-8">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-slate-700">
+                            DEMO SIMULATED ER Load: <strong>{row.sim_er_load_pct}%</strong>
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            Congestion +{item.congestionPenaltyMin}m
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={100}
+                          step={5}
+                          disabled={updatingHospId === row.id}
+                          value={row.sim_er_load_pct}
+                          onChange={(e) =>
+                            handleSliderCommit(
+                              row,
+                              Number(e.target.value),
+                              row.sim_icu_beds_available
+                            )
+                          }
+                          className="mt-1 w-full accent-slate-900"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={10}
-                        max={100}
-                        step={5}
-                        disabled={updatingHospId === row.id}
-                        value={row.sim_er_load_pct}
-                        onChange={(e) =>
-                          handleSliderCommit(row, Number(e.target.value), row.sim_icu_beds_available)
-                        }
-                        className="mt-1 w-full accent-slate-900"
-                      />
+                      <div className="flex items-center justify-end gap-1.5 sm:col-span-4">
+                        <span className="text-[11px] text-slate-600">SIM ICU:</span>
+                        <button
+                          type="button"
+                          disabled={updatingHospId === row.id || row.sim_icu_beds_available <= 0}
+                          onClick={() =>
+                            handleSliderCommit(
+                              row,
+                              row.sim_er_load_pct,
+                              Math.max(0, row.sim_icu_beds_available - 1)
+                            )
+                          }
+                          className="h-6 w-6 rounded border border-slate-300 bg-white font-mono font-bold text-slate-900 disabled:opacity-40"
+                        >
+                          -
+                        </button>
+                        <span className="w-5 text-center font-mono font-bold text-slate-950">
+                          {row.sim_icu_beds_available}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={updatingHospId === row.id}
+                          onClick={() =>
+                            handleSliderCommit(
+                              row,
+                              row.sim_er_load_pct,
+                              row.sim_icu_beds_available + 1
+                            )
+                          }
+                          className="h-6 w-6 rounded border border-slate-300 bg-white font-mono font-bold text-slate-900"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-end gap-1.5 sm:col-span-4">
-                      <span className="text-[11px] text-slate-600">SIM ICU:</span>
-                      <button
-                        type="button"
-                        disabled={updatingHospId === row.id || row.sim_icu_beds_available <= 0}
-                        onClick={() =>
-                          handleSliderCommit(
-                            row,
-                            row.sim_er_load_pct,
-                            Math.max(0, row.sim_icu_beds_available - 1)
-                          )
-                        }
-                        className="h-6 w-6 rounded border border-slate-300 bg-white font-mono font-bold text-slate-900 disabled:opacity-40"
-                      >
-                        -
-                      </button>
-                      <span className="w-5 text-center font-mono font-bold text-slate-950">
-                        {row.sim_icu_beds_available}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={updatingHospId === row.id}
-                        onClick={() =>
-                          handleSliderCommit(row, row.sim_er_load_pct, row.sim_icu_beds_available + 1)
-                        }
-                        className="h-6 w-6 rounded border border-slate-300 bg-white font-mono font-bold text-slate-900"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
               );
             })}
           </div>
         </div>
       </div>
+
+      {/* Stage 3: Dispatcher Override Audit Trail */}
+      <section className="rounded-lg border border-slate-300 bg-white p-4">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div className="flex items-center gap-2">
+            <ClipboardList className="h-4 w-4 text-slate-800" />
+            <h3 className="text-sm font-bold text-slate-950">
+              Dispatcher Override Audit Log ({activeOverrides.length})
+            </h3>
+          </div>
+          <span className="font-mono text-[10px] font-semibold uppercase text-slate-500">
+            HUMAN-IN-THE-LOOP GOVERNANCE
+          </span>
+        </div>
+
+        {activeOverrides.length === 0 ? (
+          <p className="mt-2.5 text-xs text-slate-500">
+            No manual overrides recorded for {activeIncident.incident_code}. Click{' '}
+            <strong>Override &amp; Dispatch</strong> on any non-#1 hospital to log a human override.
+          </p>
+        ) : (
+          <ul className="mt-2.5 space-y-2 text-xs">
+            {activeOverrides.map((ov) => (
+              <li
+                key={ov.id}
+                className="rounded-md border border-amber-300 bg-amber-50/70 p-2.5 text-slate-900"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">
+                    Recommended: {hospitalNameById.get(ov.recommended_hospital_id) ?? 'Unknown'} (
+                    {ov.recommended_etdc_min}m) → Dispatched:{' '}
+                    {hospitalNameById.get(ov.chosen_hospital_id) ?? 'Unknown'} ({ov.chosen_etdc_min}
+                    m)
+                  </span>
+                  <span className="rounded bg-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-950">
+                    {ov.reason_code}
+                  </span>
+                </div>
+                {ov.notes && <p className="mt-1 text-slate-700">Note: {ov.notes}</p>}
+                <p className="mt-1 font-mono text-[10px] text-slate-500">
+                  Logged {new Date(ov.created_at).toLocaleString()}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Dispatcher Override Reason Modal */}
+      {pendingOverride && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dispatcher Override Reason"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-lg border border-slate-300 bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-950">
+                  Log Dispatcher Override Reason
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Overriding #1 <strong>{rec.hospital.name}</strong> ({rec.etdcMin}m) →{' '}
+                  <strong>{pendingOverride.hospital.name}</strong> ({pendingOverride.etdcMin}m)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingOverride(null)}
+                className="rounded p-1 text-slate-500 hover:bg-slate-100"
+                aria-label="Close override modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {OVERRIDE_REASONS.map((r) => (
+                <button
+                  key={r.code}
+                  type="button"
+                  onClick={() => setOverrideReason(r.code)}
+                  className={`w-full rounded-md border px-3 py-2 text-left text-xs font-semibold ${
+                    overrideReason === r.code
+                      ? 'border-slate-950 bg-slate-950 text-white'
+                      : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-3">
+              <label
+                htmlFor="override-notes"
+                className="mb-1 block text-xs font-bold uppercase text-slate-700"
+              >
+                Optional Dispatcher Note
+              </label>
+              <input
+                id="override-notes"
+                type="text"
+                maxLength={300}
+                value={overrideNotes}
+                onChange={(e) => setOverrideNotes(e.target.value)}
+                placeholder="e.g. Hebbal flyover jam confirmed via PCR van"
+                className="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-950"
+              />
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2 border-t border-slate-200 pt-3">
+              <button
+                type="button"
+                onClick={() => setPendingOverride(null)}
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={dispatchingId !== null}
+                onClick={() =>
+                  executeDispatch({
+                    hospitalId: pendingOverride.hospital.id,
+                    etaMinutes: pendingOverride.etaMinutes,
+                    overrideReasonCode: overrideReason,
+                    overrideNotes: overrideNotes.trim() || undefined,
+                  })
+                }
+                className="rounded-md bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-60"
+              >
+                {dispatchingId ? 'Logging & Dispatching...' : 'Confirm Override & Dispatch'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireOfficial } from '../../../lib/authServer';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { rankHospitalsForCrash } from '../../../lib/routingEngine';
 import { encodeSmsPayload } from '../../../lib/smsPayload';
@@ -33,6 +34,11 @@ function makeIncidentCode(): string {
 
 export async function POST(request: Request) {
   try {
+    // Stage 1 RBAC: Only authenticated 108 Dispatch officials can create official incidents here.
+    // Public/bystander reporters use /api/public/reports (Stage 2).
+    const auth = await requireOfficial(request, ['dispatch']);
+    if (!auth.ok) return auth.response;
+
     const body = await request.json();
 
     const crashLat = Number(body?.crashLat);
@@ -170,6 +176,8 @@ export async function POST(request: Request) {
         nearest_hospital_id: nearestRow.id,
         recommended_etdc_min: decision.recommendedHospital.etdcMin,
         nearest_etdc_min: decision.nearestHospital.etdcMin,
+        report_count: 1,
+        escalation_log: [],
         routing_snapshot: routingSnapshot,
       })
       .select('*')

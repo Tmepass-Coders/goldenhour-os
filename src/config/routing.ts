@@ -42,18 +42,18 @@ export const ROUTING_CONFIG: RoutingConfig = {
     { maxLoadPct: 100, penaltyMin: 35 }, // ASSUMPTION: Saturated/full ER -> +35 min diversion penalty
   ],
 
-  // ASSUMPTION (not clinically validated): Penalty (minutes) when hospital trauma tier
+  // ASSUMPTION (not clinically validated): Penalty (minutes) when hospital effective trauma tier
   // is weaker than required triage level (1 = highest capability, 3 = basic stabilization).
   capabilityMismatchPenaltyMin: {
     1: {
-      1: 0,  // ASSUMPTION: L1 patient at L1 hospital -> match
-      2: 24, // ASSUMPTION: L1 patient at L2 hospital -> moderate transfer risk penalty
-      3: 45, // ASSUMPTION: L1 patient at L3 clinic -> severe secondary-transfer penalty
+      1: 0,  // ASSUMPTION: L1 patient at effective L1 hospital -> match
+      2: 24, // ASSUMPTION: L1 patient at effective L2 hospital -> moderate transfer risk penalty
+      3: 45, // ASSUMPTION: L1 patient at effective L3 clinic -> severe secondary-transfer penalty
     },
     2: {
-      1: 0,  // ASSUMPTION: L2 patient at L1 hospital -> match
-      2: 0,  // ASSUMPTION: L2 patient at L2 hospital -> match
-      3: 20, // ASSUMPTION: L2 patient at L3 clinic -> likely referral penalty
+      1: 0,  // ASSUMPTION: L2 patient at effective L1 hospital -> match
+      2: 0,  // ASSUMPTION: L2 patient at effective L2 hospital -> match
+      3: 20, // ASSUMPTION: L2 patient at effective L3 clinic -> likely referral penalty
     },
     3: {
       1: 0,  // ASSUMPTION: L3 patient at L1 hospital -> capable
@@ -65,6 +65,15 @@ export const ROUTING_CONFIG: RoutingConfig = {
   // ASSUMPTION (not clinically validated): Extra surcharge (minutes) for L1 trauma when
   // SIMULATED ICU beds available === 0.
   zeroIcuBedsPenaltyForL1Min: 18,
+
+  // ASSUMPTION (not clinically validated): Data-freshness (staleness) penalty based on
+  // minutes elapsed since the hospital last confirmed its status in /ops/hospital.
+  // Prevents blindly trusting outdated ER load / asset telemetry.
+  stalenessPenaltyMinutes: [
+    { maxAgeMinutes: 120, penaltyMin: 0, status: 'FRESH' },           // ASSUMPTION: <= 2h -> fresh
+    { maxAgeMinutes: 240, penaltyMin: 6, status: 'STALE' },           // ASSUMPTION: 2-4h -> mild penalty
+    { maxAgeMinutes: Infinity, penaltyMin: 15, status: 'CRITICAL_STALE' }, // ASSUMPTION: > 4h -> strong penalty + "Call ER to verify"
+  ],
 
   // ASSUMPTION (not clinically validated): Sub-minute tie-breaker for PM-RAHAT Lite vs
   // Designated so cashless L3 Lite clinics are not bypassed for minor injuries when closer,
@@ -113,6 +122,11 @@ export function scalePenaltyWeights(
       },
     },
     zeroIcuBedsPenaltyForL1Min: Number((base.zeroIcuBedsPenaltyForL1Min * factor).toFixed(2)),
+    stalenessPenaltyMinutes: base.stalenessPenaltyMinutes.map((tier) => ({
+      maxAgeMinutes: tier.maxAgeMinutes,
+      penaltyMin: Number((tier.penaltyMin * factor).toFixed(2)),
+      status: tier.status,
+    })),
     pmRahatPenaltyMin: {
       DESIGNATED: Number((base.pmRahatPenaltyMin.DESIGNATED * factor).toFixed(2)),
       LITE: Number((base.pmRahatPenaltyMin.LITE * factor).toFixed(2)),

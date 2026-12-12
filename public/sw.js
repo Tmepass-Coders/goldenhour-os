@@ -1,5 +1,5 @@
-const CACHE_NAME = 'goldenhour-os-shell-v1';
-const APP_SHELL = ['/', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'goldenhour-os-shell-v2';
+const APP_SHELL = ['/', '/report', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,7 +20,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Never cache API mutations or Supabase Realtime calls
+  // Never cache API mutations, auth cookies, or Supabase Realtime calls
   if (
     request.method !== 'GET' ||
     request.url.includes('/api/') ||
@@ -29,16 +29,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigations with offline cached shell fallback
+  // Network-first for HTML navigations with offline cached route fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(request).then((m) => m || caches.match('/report') || caches.match('/')))
     );
     return;
   }

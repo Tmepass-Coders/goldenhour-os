@@ -1,6 +1,6 @@
 {
   "name": "goldenhour-os",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,7 +8,8 @@
     "start": "next start",
     "test": "vitest run",
     "evaluate": "tsx scripts/evaluate.ts",
-    "seed": "tsx supabase/seed.ts"
+    "seed": "tsx supabase/seed.ts",
+    "seed:demo": "tsx supabase/seedDemoUsers.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

@@ -2,11 +2,13 @@ import { ROUTING_CONFIG } from '../config/routing';
 import { CORRIDOR_ZONES, type CorridorZone } from '../data/corridorRoutes';
 import { evaluateTriage } from './triageEngine';
 import type {
+  FreshnessStatus,
   HospitalRecord,
   HospitalRouteEvaluation,
   RoutingConfig,
   RoutingDecision,
   TrafficRegime,
+  TraumaLevelNum,
   TriageInput,
 } from '../types';
 
@@ -46,6 +48,88 @@ export function matchCorridorZone(
   return bestZone && bestDist <= config.precomputedZoneMatchRadiusKm ? bestZone : null;
 }
 
+/**
+ * Computes effective trauma capability from the hospital's SIMULATED base tier
+ * and self-updated critical asset toggles (CT Scan, Neurosurgery, Blood Bank, 24x7 OT).
+ * - L1 requires CT + Neurosurgery + Blood Bank + 24x7 OT.
+ * - L2 requires CT + 24x7 OT.
+ */
+export function computeEffectiveTraumaLevel(hospital: HospitalRecord): {
+  effectiveTraumaLevel: TraumaLevelNum;
+  capabilityDowngraded: boolean;
+  missingCriticalAssets: string[];
+} {
+  const caps = hospital.sim_capabilities;
+  const missing: string[] = [];
+
+  if (hospital.sim_trauma_level === 1) {
+    if (!caps.ct_scan) missing.push('CT Scan');
+    if (!caps.ot_24x7) missing.push('24x7 OT');
+    if (!caps.neurosurgery) missing.push('Neurosurgery');
+    if (!caps.blood_bank) missing.push('Blood Bank');
+
+    if (!caps.ct_scan || !caps.ot_24x7) {
+      return { effectiveTraumaLevel: 3, capabilityDowngraded: true, missingCriticalAssets: missing };
+    }
+    if (!caps.neurosurgery || !caps.blood_bank) {
+      return { effectiveTraumaLevel: 2, capabilityDowngraded: true, missingCriticalAssets: missing };
+    }
+    return { effectiveTraumaLevel: 1, capabilityDowngraded: false, missingCriticalAssets: [] };
+  }
+
+  if (hospital.sim_trauma_level === 2) {
+    if (!caps.ct_scan) missing.push('CT Scan');
+    if (!caps.ot_24x7) missing.push('24x7 OT');
+    if (!caps.ct_scan || !caps.ot_24x7) {
+      return { effectiveTraumaLevel: 3, capabilityDowngraded: true, missingCriticalAssets: missing };
+    }
+    return { effectiveTraumaLevel: 2, capabilityDowngraded: false, missingCriticalAssets: [] };
+  }
+
+  return { effectiveTraumaLevel: 3, capabilityDowngraded: false, missingCriticalAssets: [] };
+}
+
+/**
+ * Computes data-freshness staleness penalty from hospital.status_updated_at.
+ * When status_updated_at is omitted (e.g., static seed tests), treats status as FRESH (0 min).
+ */
+export function computeStalenessPenalty(
+  statusUpdatedAt: string | undefined,
+  nowMs: number,
+  config: RoutingConfig = ROUTING_CONFIG
+): {
+  statusAgeMinutes: number;
+  freshnessStatus: FreshnessStatus;
+  stalenessPenaltyMin: number;
+} {
+  if (!statusUpdatedAt) {
+    return { statusAgeMinutes: 0, freshnessStatus: 'FRESH', stalenessPenaltyMin: 0 };
+  }
+
+  const updatedMs = new Date(statusUpdatedAt).getTime();
+  if (!Number.isFinite(updatedMs)) {
+    return { statusAgeMinutes: 0, freshnessStatus: 'FRESH', stalenessPenaltyMin: 0 };
+  }
+
+  const ageMinutes = Math.max(0, Math.round((nowMs - updatedMs) / 60_000));
+  for (const tier of config.stalenessPenaltyMinutes) {
+    if (ageMinutes <= tier.maxAgeMinutes) {
+      return {
+        statusAgeMinutes: ageMinutes,
+        freshnessStatus: tier.status,
+        stalenessPenaltyMin: tier.penaltyMin,
+      };
+    }
+  }
+
+  const last = config.stalenessPenaltyMinutes[config.stalenessPenaltyMinutes.length - 1];
+  return {
+    statusAgeMinutes: ageMinutes,
+    freshnessStatus: last.status,
+    stalenessPenaltyMin: last.penaltyMin,
+  };
+}
+
 function getCongestionPenalty(loadPct: number, config: RoutingConfig): number {
   const clamped = Math.max(0, Math.min(100, loadPct));
   for (const tier of config.congestionPenaltyMinutes) {
@@ -60,6 +144,95 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+function buildHospitalExplanation(ev: {
+  hospital: HospitalRecord;
+  travelEtaMin: number;
+  congestionPenaltyMin: number;
+  capabilityPenaltyMin: number;
+  zeroIcuPenaltyMin: number;
+  stalenessPenaltyMin: number;
+  pmRahatPenaltyMin: number;
+  effectiveTraumaLevel: TraumaLevelNum;
+  capabilityDowngraded: boolean;
+  missingCriticalAssets: string[];
+  freshnessStatus: FreshnessStatus;
+  statusAgeMinutes: number;
+}): string {
+  const parts: string[] = [`${ev.travelEtaMin.toFixed(1)}m travel`];
+  if (ev.congestionPenaltyMin > 0) {
+    parts.push(`+${ev.congestionPenaltyMin}m SIM ER load (${ev.hospital.sim_er_load_pct}%)`);
+  }
+  if (ev.capabilityPenaltyMin > 0) {
+    const downNote = ev.capabilityDowngraded
+      ? ` [downgraded from L${ev.hospital.sim_trauma_level} due to missing ${ev.missingCriticalAssets.join(', ')}]`
+      : '';
+    parts.push(`+${ev.capabilityPenaltyMin}m SIM L${ev.effectiveTraumaLevel} capability mismatch${downNote}`);
+  }
+  if (ev.zeroIcuPenaltyMin > 0) {
+    parts.push(`+${ev.zeroIcuPenaltyMin}m SIM 0 ICU beds`);
+  }
+  if (ev.stalenessPenaltyMin > 0) {
+    const hrs = (ev.statusAgeMinutes / 60).toFixed(1);
+    parts.push(
+      `+${ev.stalenessPenaltyMin}m ${ev.freshnessStatus === 'CRITICAL_STALE' ? 'stale (>4h, call ER to verify)' : 'stale'} (${hrs}h old)`
+    );
+  }
+  if (ev.pmRahatPenaltyMin > 0) {
+    parts.push(`+${ev.pmRahatPenaltyMin}m SIM PM-RAHAT (${ev.hospital.sim_pm_rahat_status})`);
+  }
+  return parts.join(' ');
+}
+
+function buildRecommendationSummary(
+  nearest: HospitalRouteEvaluation,
+  recommended: HospitalRouteEvaluation,
+  etdcSavedMin: number,
+  requiredLevel: TraumaLevelNum
+): string {
+  if (nearest.hospital.code === recommended.hospital.code) {
+    return `${recommended.hospital.name} is both the nearest hospital (${recommended.distanceKm} km, ${recommended.travelEtaMin.toFixed(1)}m travel) and lowest simulated ETDC (${recommended.etdcMin.toFixed(1)}m) for L${requiredLevel} care — no bypass needed.`;
+  }
+
+  const extraTravel = round1(recommended.travelEtaMin - nearest.travelEtaMin);
+  const travelPhrase =
+    extraTravel > 0
+      ? `Adds ${extraTravel.toFixed(1)}m road travel`
+      : extraTravel < 0
+        ? `Saves ${Math.abs(extraTravel).toFixed(1)}m road travel`
+        : 'Matches nearest travel time';
+
+  const reasons: string[] = [];
+  if (nearest.capabilityPenaltyMin > recommended.capabilityPenaltyMin) {
+    const down = nearest.capabilityDowngraded
+      ? ` (SIM L${nearest.hospital.sim_trauma_level} downgraded to L${nearest.effectiveTraumaLevel}: missing ${nearest.missingCriticalAssets.join(', ')})`
+      : ` (SIM L${nearest.effectiveTraumaLevel} vs required L${requiredLevel})`;
+    reasons.push(`avoids capability mismatch${down} (+${nearest.capabilityPenaltyMin}m penalty)`);
+  }
+  if (nearest.congestionPenaltyMin > recommended.congestionPenaltyMin) {
+    reasons.push(
+      `avoids SIM ER congestion at ${nearest.hospital.name} (${nearest.hospital.sim_er_load_pct}%, +${nearest.congestionPenaltyMin}m)`
+    );
+  }
+  if (nearest.zeroIcuPenaltyMin > recommended.zeroIcuPenaltyMin) {
+    reasons.push(`avoids SIM 0 ICU beds (+${nearest.zeroIcuPenaltyMin}m)`);
+  }
+  if (nearest.stalenessPenaltyMin > recommended.stalenessPenaltyMin) {
+    reasons.push(
+      `avoids stale status at ${nearest.hospital.name} (+${nearest.stalenessPenaltyMin}m; call ER to verify)`
+    );
+  }
+
+  const reasonClause =
+    reasons.length > 0
+      ? reasons.join(' and ')
+      : `selects lower simulated ER load (${recommended.hospital.sim_er_load_pct}% vs ${nearest.hospital.sim_er_load_pct}%)`;
+
+  if (etdcSavedMin > 0) {
+    return `${travelPhrase} to ${recommended.hospital.name} because it ${reasonClause} — saving ${etdcSavedMin.toFixed(1)} simulated ETDC min.`;
+  }
+  return `${travelPhrase} to ${recommended.hospital.name} because it ${reasonClause} (tied ETDC at ${recommended.etdcMin.toFixed(1)}m).`;
+}
+
 export function rankHospitalsForCrash(params: {
   crashLat: number;
   crashLng: number;
@@ -67,6 +240,7 @@ export function rankHospitalsForCrash(params: {
   hospitals: HospitalRecord[];
   trafficRegime?: TrafficRegime;
   config?: RoutingConfig;
+  nowMs?: number;
 }): RoutingDecision {
   const {
     crashLat,
@@ -75,6 +249,7 @@ export function rankHospitalsForCrash(params: {
     hospitals,
     trafficRegime = 'MODERATE',
     config = ROUTING_CONFIG,
+    nowMs = Date.now(),
   } = params;
 
   if (hospitals.length === 0) {
@@ -107,9 +282,17 @@ export function rankHospitalsForCrash(params: {
       );
     }
 
+    const { effectiveTraumaLevel, capabilityDowngraded, missingCriticalAssets } =
+      computeEffectiveTraumaLevel(hospital);
+    const { statusAgeMinutes, freshnessStatus, stalenessPenaltyMin } = computeStalenessPenalty(
+      hospital.status_updated_at,
+      nowMs,
+      config
+    );
+
     const congestionPenaltyMin = getCongestionPenalty(hospital.sim_er_load_pct, config);
     const capabilityPenaltyMin =
-      config.capabilityMismatchPenaltyMin[triage.requiredTraumaLevel][hospital.sim_trauma_level];
+      config.capabilityMismatchPenaltyMin[triage.requiredTraumaLevel][effectiveTraumaLevel];
     const zeroIcuPenaltyMin =
       triage.requiredTraumaLevel === 1 && hospital.sim_icu_beds_available <= 0
         ? config.zeroIcuBedsPenaltyForL1Min
@@ -121,11 +304,26 @@ export function rankHospitalsForCrash(params: {
         congestionPenaltyMin +
         capabilityPenaltyMin +
         zeroIcuPenaltyMin +
+        stalenessPenaltyMin +
         pmRahatPenaltyMin
     );
 
-    const capabilityMatch = hospital.sim_trauma_level <= triage.requiredTraumaLevel;
+    const capabilityMatch = effectiveTraumaLevel <= triage.requiredTraumaLevel;
     const isOverloaded = hospital.sim_er_load_pct >= 95;
+    const explanation = buildHospitalExplanation({
+      hospital,
+      travelEtaMin,
+      congestionPenaltyMin,
+      capabilityPenaltyMin,
+      zeroIcuPenaltyMin,
+      stalenessPenaltyMin,
+      pmRahatPenaltyMin,
+      effectiveTraumaLevel,
+      capabilityDowngraded,
+      missingCriticalAssets,
+      freshnessStatus,
+      statusAgeMinutes,
+    });
 
     return {
       hospital,
@@ -136,10 +334,17 @@ export function rankHospitalsForCrash(params: {
       congestionPenaltyMin,
       capabilityPenaltyMin,
       zeroIcuPenaltyMin,
+      stalenessPenaltyMin,
       pmRahatPenaltyMin,
       etdcMin,
+      effectiveTraumaLevel,
+      capabilityDowngraded,
+      missingCriticalAssets,
+      statusAgeMinutes,
+      freshnessStatus,
       capabilityMatch,
       isOverloaded,
+      explanation,
     };
   });
 
@@ -150,11 +355,11 @@ export function rankHospitalsForCrash(params: {
     return a.hospital.code.localeCompare(b.hospital.code);
   });
 
-  // Deterministic ETDC recommendation ranking (ETDC -> better trauma tier -> travel ETA -> ER load -> code)
+  // Deterministic ETDC recommendation ranking (ETDC -> better effective trauma tier -> travel ETA -> ER load -> code)
   const rankedHospitals = [...evaluations].sort((a, b) => {
     if (a.etdcMin !== b.etdcMin) return a.etdcMin - b.etdcMin;
-    if (a.hospital.sim_trauma_level !== b.hospital.sim_trauma_level) {
-      return a.hospital.sim_trauma_level - b.hospital.sim_trauma_level;
+    if (a.effectiveTraumaLevel !== b.effectiveTraumaLevel) {
+      return a.effectiveTraumaLevel - b.effectiveTraumaLevel;
     }
     if (a.travelEtaMin !== b.travelEtaMin) return a.travelEtaMin - b.travelEtaMin;
     if (a.hospital.sim_er_load_pct !== b.hospital.sim_er_load_pct) {
@@ -167,6 +372,12 @@ export function rankHospitalsForCrash(params: {
   const recommendedHospital = rankedHospitals[0];
   const etdcSavedMin = round1(nearestHospital.etdcMin - recommendedHospital.etdcMin);
   const avoidedTransfer = !nearestHospital.capabilityMatch && recommendedHospital.capabilityMatch;
+  const recommendationSummary = buildRecommendationSummary(
+    nearestHospital,
+    recommendedHospital,
+    etdcSavedMin,
+    triage.requiredTraumaLevel
+  );
 
   const warnings: string[] = [];
   if (rankedHospitals.every((h) => h.isOverloaded)) {
@@ -174,12 +385,21 @@ export function rankHospitalsForCrash(params: {
   }
   if (!rankedHospitals.some((h) => h.capabilityMatch)) {
     warnings.push(
-      `NO_CAPABLE_HOSPITAL_IN_DATASET: No Level ${triage.requiredTraumaLevel} facility available; routed to highest-capability fallback.`
+      `NO_CAPABLE_HOSPITAL_IN_DATASET: No effective Level ${triage.requiredTraumaLevel} facility available; routed to highest-capability fallback.`
     );
   }
   if (!matchedZone) {
     warnings.push(
       'HAVERSINE_FALLBACK_ACTIVE: Crash outside precomputed corridor anchors; using straight-line circuity estimate.'
+    );
+  }
+  if (recommendedHospital.freshnessStatus === 'CRITICAL_STALE') {
+    warnings.push(
+      `STALE_RECOMMENDED_HOSPITAL: ${recommendedHospital.hospital.name} status is >4h old — call ER desk to verify live capacity.`
+    );
+  } else if (nearestHospital.freshnessStatus === 'CRITICAL_STALE') {
+    warnings.push(
+      `STALE_NEAREST_HOSPITAL: ${nearestHospital.hospital.name} status is >4h old (+${nearestHospital.stalenessPenaltyMin}m penalty applied; call ER to verify).`
     );
   }
 
@@ -193,6 +413,7 @@ export function rankHospitalsForCrash(params: {
     rankedHospitals,
     etdcSavedMin,
     avoidedTransfer,
+    recommendationSummary,
     warnings,
   };
 }
