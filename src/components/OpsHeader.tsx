@@ -57,22 +57,22 @@ export function OpsHeader({ profile, hospital, rightSlot }: OpsHeaderProps) {
           </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold tracking-tight text-slate-950">
+              <span className="text-base font-bold tracking-tight text-slate-950">
                 GoldenHour OS
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.pillClass}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${meta.pillClass}`}
               >
-                <ShieldCheck className="h-3 w-3" />
+                <ShieldCheck className="h-3.5 w-3.5" />
                 {meta.label}
               </span>
               {profile.is_demo && (
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                   Demo session
                 </span>
               )}
             </div>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-sm text-slate-500">
               {hospital ? `Scoped to ${hospital.name} (RLS)` : 'Bengaluru North/NW Corridor'} •{' '}
               {profile.full_name}
             </p>
@@ -84,9 +84,9 @@ export function OpsHeader({ profile, hospital, rightSlot }: OpsHeaderProps) {
 
           <Link
             href="/ops/login"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-950"
           >
-            <SwitchCamera className="h-3.5 w-3.5" />
+            <SwitchCamera className="h-4 w-4" />
             Switch Role
           </Link>
 
@@ -94,9 +94,9 @@ export function OpsHeader({ profile, hospital, rightSlot }: OpsHeaderProps) {
             type="button"
             disabled={signingOut}
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-200 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-200 disabled:opacity-60"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-4 w-4" />
             {signingOut ? 'Signing out...' : 'Sign out'}
           </button>
         </div>

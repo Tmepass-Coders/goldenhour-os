@@ -92,7 +92,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
             <MessageSquareWarning className="h-5 w-5 text-slate-800" />
             <div>
               <h2 className="text-sm font-bold text-slate-950">Inbound 2G SMS Fallback Decoder</h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-slate-500">
                 Decode a compact <code className="font-mono">GH1|...</code> SMS into live ETDC
                 routing.
               </p>
@@ -111,7 +111,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
         <div className="mt-4 space-y-3">
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <label htmlFor="sms-input" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="sms-input" className="text-sm font-semibold text-slate-700">
                 Raw GSM-7 SMS String
               </label>
               <button
@@ -121,7 +121,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                   setLocationLabel('SH-9 Rural Stretch near Doddaballapur (2G SMS)');
                   setSubmitError(null);
                 }}
-                className="text-xs font-semibold text-emerald-700 underline hover:text-emerald-900"
+                className="text-sm font-semibold text-emerald-700 underline hover:text-emerald-900"
               >
                 Load Sample Rural SMS
               </button>
@@ -135,18 +135,18 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                 setSubmitError(null);
               }}
               placeholder="GH1|OFF-1234|13.2620,77.5420|L1|PCC2|NONE"
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 font-mono text-xs text-slate-950"
+              className="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 font-mono text-sm text-slate-950"
             />
           </div>
 
           {parsed.ok && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-bold text-emerald-900">
                   <CheckCircle2 className="h-4 w-4" /> Valid GH1 Payload
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
+                  className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold ${
                     parsed.triage.level === 'L1'
                       ? 'bg-red-700 text-white'
                       : parsed.triage.level === 'L2'
@@ -157,7 +157,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                   {parsed.triage.level} • Score {parsed.triage.score}
                 </span>
               </div>
-              <dl className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-700">
+              <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-700">
                 <div>
                   <dt className="text-slate-500">Coordinates</dt>
                   <dd className="font-mono font-semibold text-slate-900">
@@ -188,7 +188,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
           )}
 
           {!parsed.ok && parsed.error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-900">
               Decode Error: {parsed.error}
             </div>
           )}
@@ -197,7 +197,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
             <div>
               <label
                 htmlFor="sms-location-label"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1 block text-sm font-semibold text-slate-700"
               >
                 Optional Location Note
               </label>
@@ -207,19 +207,19 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                 value={locationLabel}
                 onChange={(e) => setLocationLabel(e.target.value)}
                 placeholder="e.g. Doddaballapur SH-9 KM 14"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-950"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950"
               />
             </div>
 
             <div>
-              <label htmlFor="sms-traffic" className="mb-1 block text-xs font-semibold text-slate-700">
+              <label htmlFor="sms-traffic" className="mb-1 block text-sm font-semibold text-slate-700">
                 Traffic Assumption
               </label>
               <select
                 id="sms-traffic"
                 value={trafficRegime}
                 onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
               >
                 <option value="FREE_FLOW">Free Flow (1.0x)</option>
                 <option value="MODERATE">Moderate (1.25x)</option>
@@ -229,7 +229,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
           </div>
 
           {submitError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-900">
               {submitError}
             </div>
           )}
@@ -238,7 +238,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -246,7 +246,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
               type="button"
               disabled={!parsed.ok || submitting}
               onClick={handleIngest}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               {submitting ? 'Ingesting...' : 'Ingest Into 108 Dispatch'}

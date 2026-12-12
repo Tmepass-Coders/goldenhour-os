@@ -27,7 +27,7 @@ import type {
 const CorridorMap = dynamic(() => import('./CorridorMap'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[340px] items-center justify-center rounded-xl border border-slate-200 bg-white text-xs text-slate-500 lg:h-[400px]">
+    <div className="flex h-[340px] items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-500 lg:h-[400px]">
       Loading Bengaluru Corridor Map...
     </div>
   ),
@@ -216,7 +216,7 @@ export function DispatchView({
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
         <p className="text-sm font-bold text-slate-900">No Active Corridor Incidents</p>
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-sm text-slate-600">
           Use <strong>Simulate Highway Crash</strong>, click <strong>Ingest 2G SMS</strong>, or
           submit a bystander report at <strong>/report</strong>.
         </p>
@@ -239,10 +239,10 @@ export function DispatchView({
       <aside className="xl:col-span-3">
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-3">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">
               Corridor Incidents ({incidents.length})
             </h2>
-            <span className="font-mono text-[10px] text-slate-400">LIVE</span>
+            <span className="font-mono text-xs text-slate-400">LIVE</span>
           </div>
 
           <div className="max-h-[260px] divide-y divide-slate-100 overflow-y-auto xl:max-h-[760px]">
@@ -264,19 +264,19 @@ export function DispatchView({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="font-mono text-xs font-bold text-slate-950">
+                      <span className="font-mono text-sm font-bold text-slate-950">
                         {inc.incident_code}
                       </span>
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${TRIAGE_BADGE[inc.triage_level]}`}
+                        className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold ${TRIAGE_BADGE[inc.triage_level]}`}
                       >
                         {inc.triage_level}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-xs font-medium text-slate-700">
+                    <p className="mt-0.5 truncate text-sm font-medium text-slate-700">
                       {inc.location_label}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-500">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-500">
                       <span className="uppercase">{inc.status}</span>
                       <span>•</span>
                       <span>{incElapsed.text}</span>
@@ -306,7 +306,7 @@ export function DispatchView({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${TRIAGE_BADGE[activeIncident.triage_level]}`}
+                className={`rounded-md px-2 py-0.5 font-mono text-sm font-bold ${TRIAGE_BADGE[activeIncident.triage_level]}`}
               >
                 {activeIncident.triage_level} • Score {activeIncident.triage_score}
               </span>
@@ -314,7 +314,7 @@ export function DispatchView({
                 {activeIncident.location_label}
               </h2>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs font-semibold ${
                   reportCount > 1
                     ? 'border-blue-200 bg-blue-50 text-blue-900'
                     : 'border-slate-200 bg-slate-50 text-slate-600'
@@ -323,13 +323,13 @@ export function DispatchView({
                 <Users className="h-3 w-3" />
                 {reportCount} {reportCount === 1 ? 'report' : 'reports merged'}
               </span>
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-600">
                 {liveDecision.routeSource === 'PRECOMPUTED_CORRIDOR'
                   ? 'Corridor route'
                   : 'Haversine fallback'}
               </span>
             </div>
-            <p className="mt-1 font-mono text-[11px] text-slate-500">
+            <p className="mt-1 font-mono text-xs text-slate-500">
               {activeIncident.incident_code} • AVPU:{activeIncident.avpu} • Bleed:
               {activeIncident.bleeding} • Airway:{activeIncident.airway}
             </p>
@@ -342,7 +342,7 @@ export function DispatchView({
             >
               <Timer className="h-4 w-4 shrink-0" />
               <div>
-                <div className="font-mono text-[9px] font-semibold uppercase tracking-wider opacity-75">
+                <div className="font-mono text-xs font-semibold uppercase tracking-wider opacity-75">
                   Golden Hour Elapsed
                 </div>
                 <div className="flex items-center gap-2">
@@ -363,7 +363,7 @@ export function DispatchView({
               aria-label="Dispatch Traffic Multiplier"
               value={trafficRegime}
               onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-semibold text-slate-800"
             >
               <option value="FREE_FLOW">Traffic: Free Flow (1.0x)</option>
               <option value="MODERATE">Traffic: Moderate (1.25x)</option>
@@ -374,7 +374,7 @@ export function DispatchView({
 
         {/* Escalation, Warnings & Status Banners */}
         {escalations.length > 0 && (
-          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-950">
+          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-950">
             <div className="flex items-center gap-2 font-bold">
               <TrendingUp className="h-4 w-4 shrink-0 text-red-700" />
               <span>
@@ -382,7 +382,7 @@ export function DispatchView({
                 {escalations.length === 1 ? 'event' : 'events'})
               </span>
             </div>
-            <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
+            <ul className="mt-1 space-y-0.5 font-mono text-xs">
               {escalations.map((ev, idx) => (
                 <li key={`${ev.report_code}-${idx}`}>
                   • {ev.from_level} → {ev.to_level} via {ev.report_code}: {ev.reason}
@@ -394,7 +394,7 @@ export function DispatchView({
 
         {banner && (
           <div
-            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+            className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${
               banner.type === 'ok'
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                 : 'border-red-300 bg-red-50 text-red-950'
@@ -405,7 +405,7 @@ export function DispatchView({
         )}
 
         {liveDecision.warnings.length > 0 && (
-          <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+          <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950">
             {liveDecision.warnings.map((w) => (
               <div key={w} className="flex items-center gap-2 font-medium">
                 <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" />
@@ -432,10 +432,10 @@ export function DispatchView({
             {/* Recommended Definitive Care Card */}
             <div className="rounded-xl border-2 border-emerald-700 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-800">
+                <span className="inline-flex items-center gap-1 text-sm font-bold uppercase tracking-wide text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Recommended #1
                 </span>
-                <span className="rounded-full bg-slate-900 px-2.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                <span className="rounded-full bg-slate-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
                   {liveDecision.etdcSavedMin > 0
                     ? `${liveDecision.etdcSavedMin.toFixed(1)} min saved`
                     : '0.0 min — nearest optimal'}
@@ -451,17 +451,17 @@ export function DispatchView({
                 />
               </div>
 
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2.5 text-xs">
+              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2.5 text-sm">
                 <div>
-                  <dt className="text-[11px] text-slate-500">Road Dist</dt>
+                  <dt className="text-xs text-slate-500">Road Dist</dt>
                   <dd className="font-mono font-bold text-slate-900">{rec.distanceKm} km</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-slate-500">Travel ETA</dt>
+                  <dt className="text-xs text-slate-500">Travel ETA</dt>
                   <dd className="font-mono font-bold text-slate-900">{rec.travelEtaMin} min</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-slate-500">ETDC Score</dt>
+                  <dt className="text-xs text-slate-500">ETDC Score</dt>
                   <dd className="font-mono font-bold text-emerald-800">{rec.etdcMin} min</dd>
                 </div>
               </dl>
@@ -472,7 +472,7 @@ export function DispatchView({
                 onClick={() =>
                   executeDispatch({ hospitalId: recRow.id, etaMinutes: rec.travelEtaMin })
                 }
-                className="mt-3.5 w-full rounded-lg bg-emerald-700 px-3.5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                className="mt-3.5 w-full rounded-lg bg-emerald-700 px-3.5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
               >
                 {dispatchingId === recRow.id
                   ? 'Dispatching & Sending Mock Handover...'
@@ -483,15 +483,15 @@ export function DispatchView({
             {/* Nearest Baseline Comparison Card (Compact) */}
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                <span className="text-sm font-bold uppercase tracking-wide text-slate-500">
                   Nearest Distance Baseline
                 </span>
                 {!near.capabilityMatch ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-800">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">
                     <ShieldAlert className="h-3 w-3" /> Capability Mismatch
                   </span>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                     Capable
                   </span>
                 )}
@@ -499,12 +499,12 @@ export function DispatchView({
 
               <div className="mt-1.5 flex items-baseline justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-900">{near.hospital.name}</h3>
-                <span className="font-mono text-xs font-bold text-red-700">
+                <span className="font-mono text-sm font-bold text-red-700">
                   {near.etdcMin}m ETDC
                 </span>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
                 <SimulatedBadge
                   label={
                     near.capabilityDowngraded
@@ -519,7 +519,7 @@ export function DispatchView({
               </div>
 
               {liveDecision.avoidedTransfer && (
-                <p className="mt-2 rounded-md bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-900">
+                <p className="mt-2 rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900">
                   Simulated routing avoids an inter-hospital secondary transfer.
                 </p>
               )}
@@ -538,7 +538,7 @@ export function DispatchView({
                 <h3 className="text-sm font-bold text-slate-950">
                   All Corridor Hospitals Ranked by ETDC
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Selecting a non-#1 hospital logs a mandatory Dispatcher Override reason.
                 </p>
               </div>
@@ -554,7 +554,7 @@ export function DispatchView({
                 return (
                   <div
                     key={row.id}
-                    className={`rounded-lg border p-3 text-xs ${
+                    className={`rounded-lg border p-3 text-sm ${
                       isTopRec
                         ? 'border-emerald-300 bg-emerald-50/30'
                         : 'border-slate-200 bg-white'
@@ -566,17 +566,17 @@ export function DispatchView({
                           <span className="font-mono font-bold text-slate-400">#{idx + 1}</span>
                           <span className="font-bold text-slate-950">{row.name}</span>
                           {isSelected && (
-                            <span className="rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                            <span className="rounded-full bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
                               Assigned
                             </span>
                           )}
                           {item.capabilityDowngraded && (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-900">
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 font-mono text-xs font-semibold text-red-900">
                               EFF L{item.effectiveTraumaLevel}
                             </span>
                           )}
                           {item.freshnessStatus !== 'FRESH' && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-900">
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-2 py-0.5 font-mono text-xs font-semibold text-violet-900">
                               <Clock className="h-2.5 w-2.5" />
                               {item.freshnessStatus === 'CRITICAL_STALE'
                                 ? `Call ER (+${item.stalenessPenaltyMin}m)`
@@ -589,7 +589,7 @@ export function DispatchView({
                           <SimulatedBadge
                             label={`SIM ER ${row.sim_er_load_pct}% • ICU ${row.sim_icu_beds_available}`}
                           />
-                          <span className="font-mono text-[11px] text-slate-700">
+                          <span className="font-mono text-xs text-slate-700">
                             ETA {item.travelEtaMin}m •{' '}
                             <strong className="text-slate-950">{item.etdcMin}m ETDC</strong>
                           </span>
@@ -610,7 +610,7 @@ export function DispatchView({
                             });
                           }
                         }}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                           isTopRec
                             ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800'
                             : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
@@ -623,11 +623,11 @@ export function DispatchView({
                     {allowDemoLoadSliders && onUpdateHospitalLoad && (
                       <div className="mt-2.5 grid gap-2 border-t border-slate-100 pt-2 sm:grid-cols-12 sm:items-center">
                         <div className="sm:col-span-8">
-                          <div className="flex items-center justify-between text-[11px] text-slate-600">
+                          <div className="flex items-center justify-between text-xs text-slate-600">
                             <span>
                               Demo SIM ER load: <strong className="text-slate-900">{row.sim_er_load_pct}%</strong>
                             </span>
-                            <span className="font-mono text-[10px]">
+                            <span className="font-mono text-xs">
                               +{item.congestionPenaltyMin}m
                             </span>
                           </div>
@@ -649,7 +649,7 @@ export function DispatchView({
                           />
                         </div>
                         <div className="flex items-center justify-end gap-1.5 sm:col-span-4">
-                          <span className="text-[11px] text-slate-500">SIM ICU:</span>
+                          <span className="text-xs text-slate-500">SIM ICU:</span>
                           <button
                             type="button"
                             disabled={updatingHospId === row.id || row.sim_icu_beds_available <= 0}
@@ -702,18 +702,18 @@ export function DispatchView({
             </div>
 
             {activeOverrides.length === 0 ? (
-              <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              <p className="mt-3 text-sm leading-relaxed text-slate-500">
                 No manual overrides for {activeIncident.incident_code}. Use{' '}
                 <strong>Override</strong> on any non-#1 hospital to record a human decision.
               </p>
             ) : (
-              <ul className="mt-3 space-y-2 text-xs">
+              <ul className="mt-3 space-y-2 text-sm">
                 {activeOverrides.map((ov) => (
                   <li
                     key={ov.id}
                     className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-slate-900"
                   >
-                    <span className="inline-block rounded bg-amber-200/80 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-950">
+                    <span className="inline-block rounded bg-amber-200/80 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-950">
                       {ov.reason_code}
                     </span>
                     <p className="mt-1 font-semibold">
@@ -721,7 +721,7 @@ export function DispatchView({
                       {hospitalNameById.get(ov.chosen_hospital_id) ?? 'Chosen'}
                     </p>
                     {ov.notes && <p className="mt-0.5 text-slate-600">{ov.notes}</p>}
-                    <p className="mt-1 font-mono text-[10px] text-slate-500">
+                    <p className="mt-1 font-mono text-xs text-slate-500">
                       {new Date(ov.created_at).toLocaleTimeString()}
                     </p>
                   </li>
@@ -744,7 +744,7 @@ export function DispatchView({
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-sm font-bold text-slate-950">Log Dispatcher Override</h2>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 text-sm text-slate-600">
                   {rec.hospital.name} ({rec.etdcMin}m) →{' '}
                   <strong>{pendingOverride.hospital.name}</strong> ({pendingOverride.etdcMin}m)
                 </p>
@@ -765,7 +765,7 @@ export function DispatchView({
                   key={r.code}
                   type="button"
                   onClick={() => setOverrideReason(r.code)}
-                  className={`w-full rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                  className={`w-full rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                     overrideReason === r.code
                       ? 'border-slate-900 bg-slate-900 text-white'
                       : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
@@ -779,7 +779,7 @@ export function DispatchView({
             <div className="mt-3">
               <label
                 htmlFor="override-notes"
-                className="mb-1 block text-xs font-semibold text-slate-700"
+                className="mb-1 block text-sm font-semibold text-slate-700"
               >
                 Optional Note
               </label>
@@ -790,7 +790,7 @@ export function DispatchView({
                 value={overrideNotes}
                 onChange={(e) => setOverrideNotes(e.target.value)}
                 placeholder="e.g. Hebbal flyover jam confirmed via PCR van"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-950"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950"
               />
             </div>
 
@@ -798,7 +798,7 @@ export function DispatchView({
               <button
                 type="button"
                 onClick={() => setPendingOverride(null)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
               >
                 Cancel
               </button>
@@ -813,7 +813,7 @@ export function DispatchView({
                     overrideNotes: overrideNotes.trim() || undefined,
                   })
                 }
-                className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-60"
+                className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white hover:bg-amber-800 disabled:opacity-60"
               >
                 {dispatchingId ? 'Logging...' : 'Confirm Override'}
               </button>

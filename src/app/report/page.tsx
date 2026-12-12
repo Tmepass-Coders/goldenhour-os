@@ -398,7 +398,7 @@ export default function PublicReporterPage() {
             </div>
             <div>
               <h1 className="text-sm font-bold text-slate-950">{t.appTitle}</h1>
-              <p className="text-[11px] text-slate-500">{w.headerSub}</p>
+              <p className="text-xs text-slate-500">{w.headerSub}</p>
             </div>
           </div>
 
@@ -406,7 +406,7 @@ export default function PublicReporterPage() {
             <div
               role="group"
               aria-label="Language Switcher"
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold"
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-sm font-bold"
             >
               <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
               <button
@@ -440,7 +440,7 @@ export default function PublicReporterPage() {
                   setTimeout(() => flushOfflineQueue(), 120);
                 }
               }}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
                 isOfflineEffective
                   ? 'border-red-300 bg-red-50 text-red-900'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-900'
@@ -459,7 +459,7 @@ export default function PublicReporterPage() {
             <Link
               href="/"
               aria-label={t.homeLink}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t.homeLink}</span>
@@ -471,7 +471,7 @@ export default function PublicReporterPage() {
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
         {/* Offline Banner */}
         {isOfflineEffective && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-950">
+          <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-950">
             <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
             <div>
               <p className="font-bold">{t.offlineBannerTitle}</p>
@@ -490,7 +490,7 @@ export default function PublicReporterPage() {
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-slate-950">{t.receiptTitle}</h2>
-                  <p className="font-mono text-xs text-slate-500">
+                  <p className="font-mono text-sm text-slate-500">
                     {t.receiptReportCode}:{' '}
                     <strong className="text-slate-900">{activeReceipt.reportCode}</strong>
                   </p>
@@ -501,7 +501,7 @@ export default function PublicReporterPage() {
                 type="button"
                 disabled={refreshingReceipt || isOfflineEffective}
                 onClick={handleRefreshReceipt}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshingReceipt ? 'animate-spin' : ''}`} />
                 {t.receiptRefreshBtn}
@@ -510,7 +510,7 @@ export default function PublicReporterPage() {
 
             {/* Live Dispatch Progress Stepper */}
             <div>
-              <p className="text-xs font-semibold text-slate-500">{t.receiptStatus}</p>
+              <p className="text-sm font-semibold text-slate-500">{t.receiptStatus}</p>
               <p className="mt-1 text-sm font-bold text-emerald-900">
                 {t.statusLabels[activeReceipt.incidentStatus]}
               </p>
@@ -523,7 +523,7 @@ export default function PublicReporterPage() {
                         className={`h-2 rounded-full ${done ? 'bg-emerald-600' : 'bg-slate-200'}`}
                       />
                       <span
-                        className={`block text-[11px] font-semibold ${
+                        className={`block text-xs font-semibold ${
                           done ? 'text-slate-900' : 'text-slate-400'
                         }`}
                       >
@@ -536,7 +536,7 @@ export default function PublicReporterPage() {
             </div>
 
             {(activeReceipt.mergedIntoExisting || activeReceipt.triggeredEscalation) && (
-              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-950">
+              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-950">
                 {activeReceipt.mergedIntoExisting && (
                   <p>
                     • {t.receiptMergedNote} ({activeReceipt.reportCount} scene reports combined)
@@ -548,10 +548,10 @@ export default function PublicReporterPage() {
 
             {/* Basic Non-Diagnostic Scene Safety Guidance */}
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
                 {t.safetyTitle}
               </h3>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700">
+              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-slate-700">
                 {t.safetyTips.map((tip) => (
                   <li key={tip}>• {tip}</li>
                 ))}
@@ -559,7 +559,7 @@ export default function PublicReporterPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-              <p className="max-w-sm text-[11px] text-slate-500">{t.receiptPrivacyNote}</p>
+              <p className="max-w-sm text-xs text-slate-500">{t.receiptPrivacyNote}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -571,7 +571,7 @@ export default function PublicReporterPage() {
                     // ignore
                   }
                 }}
-                className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
               >
                 {t.receiptNewReportBtn}
               </button>
@@ -582,11 +582,11 @@ export default function PublicReporterPage() {
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             {/* Step Progress Indicator */}
             <div className="mb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="whitespace-nowrap font-mono font-bold text-slate-900">
                   {w.stepOf(step)}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                   {t.privacyBadge}
                 </span>
@@ -614,7 +614,7 @@ export default function PublicReporterPage() {
                         }`}
                       />
                       <span
-                        className={`mt-1 block truncate text-[10px] font-semibold ${
+                        className={`mt-1 block truncate text-xs font-semibold ${
                           active ? 'text-red-800' : complete ? 'text-slate-800' : 'text-slate-400'
                         }`}
                       >
@@ -630,7 +630,7 @@ export default function PublicReporterPage() {
             {step === 1 && (
               <fieldset className="space-y-3">
                 <legend className="text-lg font-bold text-slate-950">{t.step1Title}</legend>
-                <p className="text-xs text-slate-600">{t.step1Hint}</p>
+                <p className="text-sm text-slate-600">{t.step1Hint}</p>
                 <div className="grid gap-2.5 pt-1">
                   {(['A', 'V', 'P', 'U'] as AvpuState[]).map((val) => {
                     const opt = t.avpuOptions[val];
@@ -655,7 +655,7 @@ export default function PublicReporterPage() {
                         <div>
                           <div className="text-sm font-bold sm:text-base">{opt.title}</div>
                           <div
-                            className={`mt-0.5 text-xs ${
+                            className={`mt-0.5 text-sm ${
                               selected ? 'text-white/85' : 'text-slate-600'
                             }`}
                           >
@@ -701,7 +701,7 @@ export default function PublicReporterPage() {
                         <div>
                           <div className="text-sm font-bold sm:text-base">{opt.title}</div>
                           <div
-                            className={`mt-0.5 text-xs ${
+                            className={`mt-0.5 text-sm ${
                               selected ? 'text-white/85' : 'text-slate-600'
                             }`}
                           >
@@ -747,7 +747,7 @@ export default function PublicReporterPage() {
                         <div>
                           <div className="text-sm font-bold sm:text-base">{opt.title}</div>
                           <div
-                            className={`mt-0.5 text-xs ${
+                            className={`mt-0.5 text-sm ${
                               selected ? 'text-white/85' : 'text-slate-600'
                             }`}
                           >
@@ -816,7 +816,7 @@ export default function PublicReporterPage() {
                   <button
                     type="button"
                     onClick={handleUseGps}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50"
                   >
                     <MapPin className="h-3.5 w-3.5 text-red-700" /> {t.useGpsBtn}
                   </button>
@@ -835,7 +835,7 @@ export default function PublicReporterPage() {
                           setCrashLng(lm.lng);
                           setLocationLabel(lm.label);
                         }}
-                        className={`rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                        className={`rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                           active
                             ? 'border-slate-900 bg-slate-900 text-white'
                             : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
@@ -851,7 +851,7 @@ export default function PublicReporterPage() {
                   <div>
                     <label
                       htmlFor="pub-location-text"
-                      className="mb-1 block text-xs font-semibold text-slate-700"
+                      className="mb-1 block text-sm font-semibold text-slate-700"
                     >
                       {t.locationPlaceholder}
                     </label>
@@ -860,13 +860,13 @@ export default function PublicReporterPage() {
                       type="text"
                       value={locationLabel}
                       onChange={(e) => setLocationLabel(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-950"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="pub-traffic"
-                      className="mb-1 block text-xs font-semibold text-slate-700"
+                      className="mb-1 block text-sm font-semibold text-slate-700"
                     >
                       {t.trafficLabel}
                     </label>
@@ -874,7 +874,7 @@ export default function PublicReporterPage() {
                       id="pub-traffic"
                       value={trafficRegime}
                       onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-950"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950"
                     >
                       {(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION'] as TrafficRegime[]).map(
                         (tr) => (
@@ -888,11 +888,11 @@ export default function PublicReporterPage() {
                 </div>
 
                 {/* Compact Pre-Send Summary Strip */}
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-slate-800">{w.summaryHeading}</span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${levelPillStyle}`}
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${levelPillStyle}`}
                     >
                       {triagePreview.level} • Score {triagePreview.score}
                     </span>
@@ -901,14 +901,14 @@ export default function PublicReporterPage() {
                     {t.avpuOptions[avpu].title} • {t.bleedingOptions[bleeding].title} •{' '}
                     {t.airwayOptions[airway].title} • {t.mechanismOptions[mechanism]}
                   </p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-500">
+                  <p className="mt-1 font-mono text-xs text-slate-500">
                     GPS: {crashLat.toFixed(4)}, {crashLng.toFixed(4)}
                   </p>
                 </div>
 
                 {feedback && (
                   <div
-                    className={`rounded-lg border px-3 py-2.5 text-xs font-semibold ${
+                    className={`rounded-lg border px-3 py-2.5 text-sm font-semibold ${
                       feedback.type === 'ok'
                         ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                         : 'border-red-300 bg-red-50 text-red-950'
@@ -940,7 +940,7 @@ export default function PublicReporterPage() {
                 type="button"
                 disabled={step === 1}
                 onClick={() => setStep((s) => Math.max(1, s - 1))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> {w.back}
               </button>
@@ -949,7 +949,7 @@ export default function PublicReporterPage() {
                 <button
                   type="button"
                   onClick={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
                 >
                   {w.next} <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -966,12 +966,12 @@ export default function PublicReporterPage() {
             className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-900">{w.backupDrawer}</span>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+              <span className="text-sm font-bold text-slate-900">{w.backupDrawer}</span>
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
                 {smsString.length}/160 chars
               </span>
               {pendingQueue.length > 0 && (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-xs font-bold text-amber-900">
                   {pendingQueue.length} queued
                 </span>
               )}
@@ -986,15 +986,15 @@ export default function PublicReporterPage() {
           {(backupOpen || isOfflineEffective || pendingQueue.length > 0) && (
             <div className="space-y-4 border-t border-slate-100 px-4 py-4">
               <div>
-                <p className="text-xs text-slate-600">{t.smsSubtitle}</p>
+                <p className="text-sm text-slate-600">{t.smsSubtitle}</p>
                 <div className="mt-2 flex items-center gap-2">
-                  <code className="block flex-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-900">
+                  <code className="block flex-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-sm text-slate-900">
                     {smsString}
                   </code>
                   <button
                     type="button"
                     onClick={() => handleCopySms(smsString)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
                   >
                     {copied ? (
                       <Check className="h-3.5 w-3.5 text-emerald-700" />
@@ -1008,14 +1008,14 @@ export default function PublicReporterPage() {
 
               <div className="border-t border-slate-100 pt-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-800">
+                  <span className="text-sm font-bold text-slate-800">
                     {t.queueTitle} ({pendingQueue.length})
                   </span>
                   <button
                     type="button"
                     disabled={flushingQueue || pendingQueue.length === 0 || isOfflineEffective}
                     onClick={flushOfflineQueue}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
                   >
                     <RefreshCw className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`} />
                     {flushingQueue ? t.syncingBtn : t.syncNowBtn}
@@ -1023,25 +1023,25 @@ export default function PublicReporterPage() {
                 </div>
 
                 {pendingQueue.length === 0 ? (
-                  <p className="mt-1.5 text-xs text-slate-500">{t.queueEmpty}</p>
+                  <p className="mt-1.5 text-sm text-slate-500">{t.queueEmpty}</p>
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {pendingQueue.map((item) => (
                       <li
                         key={item.payload.clientOfflineId}
-                        className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs"
+                        className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-sm"
                       >
                         <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
                           <span>{item.payload.locationLabel}</span>
                           <button
                             type="button"
                             onClick={() => handleCopySms(item.payload.smsPayload)}
-                            className="rounded border border-amber-600 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900"
+                            className="rounded border border-amber-600 bg-white px-2 py-0.5 font-mono text-xs font-bold text-amber-900"
                           >
                             {t.copyBtn}
                           </button>
                         </div>
-                        <code className="mt-1 block truncate font-mono text-[10px] text-slate-600">
+                        <code className="mt-1 block truncate font-mono text-xs text-slate-600">
                           {item.payload.smsPayload}
                         </code>
                       </li>
@@ -1053,7 +1053,7 @@ export default function PublicReporterPage() {
           )}
         </section>
 
-        <p className="px-1 text-center text-[11px] text-slate-400">
+        <p className="px-1 text-center text-xs text-slate-400">
           {lang === 'en'
             ? 'Hackathon prototype • Hospital statuses are SIMULATED • Dial 108 in real emergencies.'
             : 'ಹ್ಯಾಕಥಾನ್ ಪ್ರೋಟೋಟೈಪ್ • ಆಸ್ಪತ್ರೆ ಸ್ಥಿತಿಗಳು SIMULATED • ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 108 ಗೆ ಕರೆ ಮಾಡಿ.'}

@@ -38,22 +38,22 @@ function BreakdownRow({
 
   return (
     <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={`font-semibold uppercase tracking-wide ${titleClass}`}>{title}</span>
           <span className="font-bold text-slate-950">{evalItem.hospital.name}</span>
           {evalItem.capabilityDowngraded && (
-            <span className="rounded-full bg-red-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-900">
+            <span className="rounded-full bg-red-100 px-2 py-0.5 font-mono text-xs font-semibold text-red-900">
               EFF L{evalItem.effectiveTraumaLevel} (no {evalItem.missingCriticalAssets.join(', ')})
             </span>
           )}
           {evalItem.freshnessStatus !== 'FRESH' && (
-            <span className="rounded-full bg-violet-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-900">
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 font-mono text-xs font-semibold text-violet-900">
               {evalItem.freshnessStatus === 'CRITICAL_STALE' ? 'Call ER (>4h stale)' : 'Stale (>2h)'}
             </span>
           )}
         </div>
-        <span className="font-mono text-xs font-bold text-slate-950">
+        <span className="font-mono text-sm font-bold text-slate-950">
           {evalItem.etdcMin.toFixed(1)} min ETDC
         </span>
       </div>
@@ -70,7 +70,7 @@ function BreakdownRow({
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-slate-600">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-slate-600">
         {segments.map((seg) => (
           <span key={seg.label} className="inline-flex items-center gap-1">
             <span className={`inline-block h-2 w-2 rounded-full ${seg.colorClass}`} />
@@ -101,7 +101,7 @@ export function WhyThisHospitalCard({ decision }: WhyThisHospitalCardProps) {
         <SimulatedBadge label="Assumed weights • SIMULATED data" />
       </div>
 
-      <p className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs font-medium leading-relaxed text-slate-900">
+      <p className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm font-medium leading-relaxed text-slate-900">
         {decision.recommendationSummary}
       </p>
 

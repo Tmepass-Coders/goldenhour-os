@@ -60,10 +60,10 @@ function LoginFormContent() {
           <p className="text-2xl font-bold leading-snug tracking-tight">
             Officials Portal
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-slate-300">
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">
             Role-isolated workspaces for 108 Dispatch, Receiving ER Desks, and Hospital Admins.
           </p>
-          <p className="mt-4 font-mono text-[10px] text-slate-400">
+          <p className="mt-4 font-mono text-xs text-slate-400">
             SIMULATED hospital data • Prototype RBAC
           </p>
         </div>
@@ -74,17 +74,17 @@ function LoginFormContent() {
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-950"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
           </Link>
-          <span className="font-mono text-[10px] text-slate-400">SIMULATED DATA</span>
+          <span className="font-mono text-xs text-slate-400">SIMULATED DATA</span>
         </div>
 
         <div className="mx-auto my-8 w-full max-w-xl space-y-8">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950">Sign in</h1>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-sm text-slate-500">
               Use a one-click demo role below or enter official credentials.
             </p>
           </div>
@@ -96,7 +96,7 @@ function LoginFormContent() {
               <div className="w-full border-t border-slate-200" />
             </div>
             <div className="relative flex justify-center">
-              <span className="bg-slate-50 px-3 text-[11px] font-medium text-slate-400">
+              <span className="bg-slate-50 px-3 text-xs font-medium text-slate-400">
                 or sign in with email
               </span>
             </div>
@@ -107,7 +107,7 @@ function LoginFormContent() {
             className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
           >
             <div>
-              <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="email" className="block text-sm font-semibold text-slate-700">
                 Email
               </label>
               <input
@@ -123,7 +123,7 @@ function LoginFormContent() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="password" className="block text-sm font-semibold text-slate-700">
                 Password
               </label>
               <input
@@ -138,7 +138,7 @@ function LoginFormContent() {
             </div>
 
             {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-900">
                 {error}
               </div>
             )}
@@ -153,7 +153,7 @@ function LoginFormContent() {
           </form>
         </div>
 
-        <p className="text-center text-[11px] text-slate-400">
+        <p className="text-center text-xs text-slate-400">
           GoldenHour OS • Bengaluru North/NW Corridor
         </p>
       </div>
@@ -165,7 +165,7 @@ export default function OpsLoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs text-slate-500">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
           Loading...
         </div>
       }

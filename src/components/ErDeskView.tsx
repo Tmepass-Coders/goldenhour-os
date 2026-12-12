@@ -96,7 +96,7 @@ export function ErDeskView({
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
         <p className="text-sm font-bold text-slate-900">No Incoming ER Handovers</p>
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-sm text-slate-600">
           When 108 Dispatch assigns an ambulance to this hospital, the live ETA, triage card, and
           PM-RAHAT-style mock packet appear here automatically.
         </p>
@@ -124,14 +124,14 @@ export function ErDeskView({
       <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="handover-select" className="text-xs font-bold uppercase text-slate-500">
+            <label htmlFor="handover-select" className="text-sm font-bold uppercase text-slate-500">
               Incoming Ambulance
             </label>
             <select
               id="handover-select"
               value={activeHandover.id}
               onChange={(e) => setSelectedHandoverId(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-950"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-950"
             >
               {handovers.map((h) => {
                 const inc = incidents.find((i) => i.id === h.incident_id);
@@ -144,13 +144,13 @@ export function ErDeskView({
               })}
             </select>
             {linkedIncident && (
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-700">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs font-semibold uppercase text-slate-700">
                 {linkedIncident.status}
               </span>
             )}
           </div>
           {linkedHospital && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
               <span>
                 Receiving ER: <strong className="text-slate-900">{linkedHospital.name}</strong>
               </span>
@@ -164,7 +164,7 @@ export function ErDeskView({
         <div className="flex items-center gap-3 rounded-xl bg-slate-900 px-5 py-3 text-white">
           <Clock className="h-5 w-5 text-emerald-400" />
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+            <div className="font-mono text-xs uppercase tracking-wider text-slate-400">
               Pre-Arrival ETA
             </div>
             <div className="font-mono text-2xl font-extrabold leading-tight">
@@ -175,7 +175,7 @@ export function ErDeskView({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-900">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-900">
           {errorMsg}
         </div>
       )}
@@ -187,40 +187,40 @@ export function ErDeskView({
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className={`flex items-center justify-between px-4 py-3 ${levelBanner}`}>
               <h2 className="text-sm font-bold">Incoming Patient Triage</h2>
-              <span className="font-mono text-xs font-extrabold">
+              <span className="font-mono text-sm font-extrabold">
                 {packet.triage_summary.level} • Score {packet.triage_summary.score}
               </span>
             </div>
 
             <div className="p-4">
-              <dl className="grid grid-cols-2 gap-2.5 text-xs">
+              <dl className="grid grid-cols-2 gap-2.5 text-sm">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <dt className="text-[11px] text-slate-500">AVPU</dt>
+                  <dt className="text-xs text-slate-500">AVPU</dt>
                   <dd className="mt-0.5 font-mono text-sm font-bold text-slate-950">
                     {packet.triage_summary.avpu}
                   </dd>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <dt className="text-[11px] text-slate-500">Bleeding</dt>
-                  <dd className="mt-0.5 font-mono text-xs font-bold text-slate-950">
+                  <dt className="text-xs text-slate-500">Bleeding</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-bold text-slate-950">
                     {packet.triage_summary.bleeding}
                   </dd>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <dt className="text-[11px] text-slate-500">Airway</dt>
-                  <dd className="mt-0.5 font-mono text-xs font-bold text-slate-950">
+                  <dt className="text-xs text-slate-500">Airway</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-bold text-slate-950">
                     {packet.triage_summary.airway}
                   </dd>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                  <dt className="text-[11px] text-slate-500">Mechanism</dt>
-                  <dd className="mt-0.5 font-mono text-[11px] font-bold text-slate-950">
+                  <dt className="text-xs text-slate-500">Mechanism</dt>
+                  <dd className="mt-0.5 font-mono text-xs font-bold text-slate-950">
                     {packet.triage_summary.mechanism}
                   </dd>
                 </div>
               </dl>
 
-              <ul className="mt-3 space-y-1 text-xs text-slate-600">
+              <ul className="mt-3 space-y-1 text-sm text-slate-600">
                 {packet.triage_summary.reasons.map((r) => (
                   <li key={r} className="rounded-md bg-slate-50 px-2.5 py-1.5">
                     • {r}
@@ -233,7 +233,7 @@ export function ErDeskView({
           <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <h2 className="text-sm font-bold text-slate-950">ER Readiness Checklist</h2>
-              <span className="font-mono text-xs font-semibold text-slate-500">
+              <span className="font-mono text-sm font-semibold text-slate-500">
                 {completedChecks}/{activeHandover.pre_arrival_checklist.length} ready
               </span>
             </div>
@@ -245,7 +245,7 @@ export function ErDeskView({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => runAction(item.id, { toggleChecklistItemId: item.id })}
-                  className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                     item.done
                       ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
                       : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
@@ -268,7 +268,7 @@ export function ErDeskView({
                 onClick={() =>
                   runAction('ack', { acknowledgedByEr: !activeHandover.acknowledged_by_er })
                 }
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-xs font-bold transition-colors ${
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-sm font-bold transition-colors ${
                   activeHandover.acknowledged_by_er
                     ? 'border border-emerald-300 bg-emerald-50 text-emerald-900'
                     : 'bg-slate-900 text-white hover:bg-slate-800'
@@ -283,7 +283,7 @@ export function ErDeskView({
                   type="button"
                   disabled={busyAction !== null}
                   onClick={() => runAction('handed_over', { markHandedOver: true })}
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-900 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
                 >
                   Mark Handed Over
                 </button>
@@ -304,12 +304,12 @@ export function ErDeskView({
             <SimulatedBadge variant="mock" label="PM-RAHAT-style mock packet • Not e-DAR" />
           </div>
 
-          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-sm text-amber-950">
             {packet.disclaimer}
           </p>
 
           {/* Clean Structured Table (Readable at 1080p) */}
-          <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
             <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
               <dt className="font-semibold uppercase tracking-wide text-slate-500">
                 Incident Reference
@@ -318,7 +318,7 @@ export function ErDeskView({
                 {packet.incident_code}
               </dd>
               <p className="mt-1 text-slate-700">{packet.location_label}</p>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+              <p className="mt-0.5 font-mono text-xs text-slate-500">
                 GPS: {packet.crash_coordinates.lat.toFixed(4)},{' '}
                 {packet.crash_coordinates.lng.toFixed(4)}
               </p>
@@ -331,10 +331,10 @@ export function ErDeskView({
               <dd className="mt-1 font-semibold text-slate-950">
                 {packet.mock_cashless_intake.scheme_reference}
               </dd>
-              <p className="mt-1 font-mono text-[11px] text-amber-900">
+              <p className="mt-1 font-mono text-xs text-amber-900">
                 {packet.mock_cashless_intake.edar_verification_status}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500">
                 Crash Time: {new Date(packet.crash_timestamp_utc).toLocaleString()}
               </p>
             </div>
@@ -354,7 +354,7 @@ export function ErDeskView({
               <dt className="font-semibold uppercase tracking-wide text-slate-500">
                 2G SMS Cross-Reference
               </dt>
-              <dd className="mt-1.5 break-all rounded border border-slate-200 bg-white px-2 py-1.5 font-mono text-[11px] text-slate-800">
+              <dd className="mt-1.5 break-all rounded border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-800">
                 {packet.mock_cashless_intake.sms_fallback_string}
               </dd>
             </div>
@@ -365,7 +365,7 @@ export function ErDeskView({
             <button
               type="button"
               onClick={() => setShowRawJson((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-950"
             >
               {showRawJson ? (
                 <ChevronUp className="h-3.5 w-3.5" />
@@ -376,7 +376,7 @@ export function ErDeskView({
             </button>
 
             {showRawJson && (
-              <pre className="mt-2.5 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800">
+              <pre className="mt-2.5 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800">
                 {JSON.stringify(packet, null, 2)}
               </pre>
             )}
