@@ -7,6 +7,7 @@ import type {
   HospitalRouteEvaluation,
   RoutingConfig,
   RoutingDecision,
+  StabilizeFirstAdvisory,
   TrafficRegime,
   TraumaLevelNum,
   TriageInput,
@@ -379,6 +380,51 @@ export function rankHospitalsForCrash(params: {
     triage.requiredTraumaLevel
   );
 
+  // Two-Stage "Stabilize-First" Clinical Advisory (operationalizing PM-RAHAT Lite + referral):
+  // Triggered when immediate airway obstruction or severe uncontrolled hemorrhage occurs with
+  // L1 definitive-care travel > 20m AND a non-overloaded stabilization facility is within <= 8m.
+  let stabilizeFirstAdvisory: StabilizeFirstAdvisory | null = null;
+  const hasImmediateLifeThreat =
+    triageInput.airway === 'OBSTRUCTED' ||
+    triageInput.bleeding === 'SEVERE_UNCONTROLLED';
+
+  if (
+    hasImmediateLifeThreat &&
+    recommendedHospital.travelEtaMin > config.stabilizeFirst.minL1TravelMinutes
+  ) {
+    const stage1Candidates = evaluations
+      .filter(
+        (ev) =>
+          ev.travelEtaMin <= config.stabilizeFirst.maxStabilizationTravelMinutes &&
+          !ev.isOverloaded &&
+          ev.hospital.code !== recommendedHospital.hospital.code
+      )
+      .sort((a, b) => {
+        if (a.travelEtaMin !== b.travelEtaMin) return a.travelEtaMin - b.travelEtaMin;
+        if (a.effectiveTraumaLevel !== b.effectiveTraumaLevel) {
+          return a.effectiveTraumaLevel - b.effectiveTraumaLevel;
+        }
+        return a.hospital.code.localeCompare(b.hospital.code);
+      });
+
+    if (stage1Candidates.length > 0) {
+      const stage1Hospital = stage1Candidates[0];
+      const threatLabel =
+        triageInput.airway === 'OBSTRUCTED' &&
+        triageInput.bleeding === 'SEVERE_UNCONTROLLED'
+          ? 'obstructed airway and severe uncontrolled hemorrhage'
+          : triageInput.airway === 'OBSTRUCTED'
+            ? 'obstructed airway'
+            : 'severe uncontrolled hemorrhage';
+
+      stabilizeFirstAdvisory = {
+        stage1Hospital,
+        stage2Hospital: recommendedHospital,
+        reason: `Immediate ${threatLabel} with ${recommendedHospital.travelEtaMin.toFixed(1)}m travel to L1 ${recommendedHospital.hospital.name}. Consider Stage 1 rapid stabilization at ${stage1Hospital.hospital.name} (${stage1Hospital.travelEtaMin.toFixed(1)}m, SIM ${stage1Hospital.hospital.sim_pm_rahat_status}) followed by pre-alerted Stage 2 transfer to ${recommendedHospital.hospital.name}.`,
+      };
+    }
+  }
+
   const warnings: string[] = [];
   if (rankedHospitals.every((h) => h.isOverloaded)) {
     warnings.push('ALL_HOSPITALS_OVERLOADED: Every hospital in dataset is >=95% ER load.');
@@ -414,6 +460,7 @@ export function rankHospitalsForCrash(params: {
     etdcSavedMin,
     avoidedTransfer,
     recommendationSummary,
+    stabilizeFirstAdvisory,
     warnings,
   };
 }

@@ -237,27 +237,28 @@ export default function OpsHospitalAdminPage() {
       <OpsHeader profile={profile} hospital={hospital} />
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 lg:px-6">
         {/* Facility Summary Bar */}
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold text-slate-950">{hospital.name}</h2>
               <SimulatedBadge label="SIMULATED readiness data" />
               {isDirty && (
-                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-950">
                   Unsaved changes
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-sm text-slate-500">{hospital.address}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <SimulatedBadge label={`SIM Base L${hospital.sim_trauma_level}`} />
-              <SimulatedBadge label={`SIM ${hospital.sim_pm_rahat_status}`} />
+            <p className="mt-0.5 text-xs text-slate-500">{hospital.address}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-slate-600">
+              <span>
+                SIM Base L{hospital.sim_trauma_level} · PM-RAHAT {hospital.sim_pm_rahat_status}
+              </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${freshnessBadgeStyle}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${freshnessBadgeStyle}`}
               >
                 <Clock className="h-3 w-3" />
-                {freshnessInfo.freshnessStatus} ({freshnessInfo.statusAgeMinutes}m old • +
-                {freshnessInfo.stalenessPenaltyMin}m routing penalty)
+                {freshnessInfo.freshnessStatus} ({freshnessInfo.statusAgeMinutes}m old · +
+                {freshnessInfo.stalenessPenaltyMin}m penalty)
               </span>
             </div>
           </div>
@@ -315,7 +316,7 @@ export default function OpsHospitalAdminPage() {
                 <label htmlFor="er-load-range" className="font-bold uppercase text-slate-700">
                   SIMULATED ER Load
                 </label>
-                <span className="font-mono text-base font-extrabold text-slate-950">{erLoad}%</span>
+                <span className="font-mono text-base font-extrabold tabular-nums text-slate-950">{erLoad}%</span>
               </div>
 
               <div className="mt-3 grid grid-cols-4 gap-2">
@@ -361,7 +362,7 @@ export default function OpsHospitalAdminPage() {
                 >
                   -
                 </button>
-                <span className="w-8 text-center font-mono text-base font-extrabold text-slate-950">
+                <span className="w-8 text-center font-mono text-base font-extrabold tabular-nums text-slate-950">
                   {icuBeds}
                 </span>
                 <button

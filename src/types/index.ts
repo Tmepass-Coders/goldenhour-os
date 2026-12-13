@@ -89,6 +89,10 @@ export interface RoutingConfig {
   stalenessPenaltyMinutes: readonly StalenessTier[];
   pmRahatPenaltyMin: Record<PmRahatStatus, number>;
   precomputedZoneMatchRadiusKm: number;
+  stabilizeFirst: {
+    minL1TravelMinutes: number;
+    maxStabilizationTravelMinutes: number;
+  };
 }
 
 export type RouteSource = 'PRECOMPUTED_CORRIDOR' | 'HAVERSINE_FALLBACK';
@@ -115,6 +119,12 @@ export interface HospitalRouteEvaluation {
   explanation: string;
 }
 
+export interface StabilizeFirstAdvisory {
+  stage1Hospital: HospitalRouteEvaluation;
+  stage2Hospital: HospitalRouteEvaluation;
+  reason: string;
+}
+
 export interface RoutingDecision {
   triage: TriageResult;
   trafficRegime: TrafficRegime;
@@ -126,6 +136,7 @@ export interface RoutingDecision {
   etdcSavedMin: number;
   avoidedTransfer: boolean;
   recommendationSummary: string;
+  stabilizeFirstAdvisory: StabilizeFirstAdvisory | null;
   warnings: string[];
 }
 

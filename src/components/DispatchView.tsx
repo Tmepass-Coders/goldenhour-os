@@ -308,7 +308,7 @@ export function DispatchView({
       {/* RIGHT WORKSPACE: Map-First Command View (9 cols on xl) */}
       <div className="space-y-4 xl:col-span-9">
         {/* Top Context Strip: Active Case + Golden Hour Elapsed Clock + Traffic */}
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -352,7 +352,7 @@ export function DispatchView({
                   Golden Hour Elapsed
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-extrabold leading-none">
+                  <span className="font-mono text-sm font-extrabold leading-none tabular-nums">
                     {goldenHour.text}
                   </span>
                   <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
@@ -421,6 +421,23 @@ export function DispatchView({
           </div>
         )}
 
+        {liveDecision.stabilizeFirstAdvisory && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" />
+                <span>Two-Stage Stabilize-First Clinical Advisory (PM-RAHAT Lite + Referral)</span>
+              </div>
+              <span className="font-mono text-xs font-semibold tabular-nums text-amber-900">
+                Stage 1: {liveDecision.stabilizeFirstAdvisory.stage1Hospital.travelEtaMin.toFixed(1)}m → Stage 2: {liveDecision.stabilizeFirstAdvisory.stage2Hospital.travelEtaMin.toFixed(1)}m
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-amber-900 sm:text-sm">
+              {liveDecision.stabilizeFirstAdvisory.reason}
+            </p>
+          </div>
+        )}
+
         {/* MAP-FIRST HERO ROW: Map (7 cols) + Decision Action Column (5 cols) */}
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7">
@@ -436,12 +453,12 @@ export function DispatchView({
 
           <div className="flex flex-col justify-between gap-3 lg:col-span-5">
             {/* Recommended Definitive Care Card */}
-            <div className="rounded-xl border-2 border-emerald-700 bg-white p-4 shadow-sm">
+            <div className="rounded-lg border-2 border-emerald-700 bg-white p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-sm font-bold uppercase tracking-wide text-emerald-800">
+                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Recommended #1
                 </span>
-                <span className="rounded-full bg-slate-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+                <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
                   {liveDecision.etdcSavedMin > 0
                     ? `${liveDecision.etdcSavedMin.toFixed(1)} min saved`
                     : '0.0 min — nearest optimal'}
@@ -449,26 +466,23 @@ export function DispatchView({
               </div>
 
               <h3 className="mt-2 text-base font-bold text-slate-950">{rec.hospital.name}</h3>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <SimulatedBadge label={`SIM L${rec.effectiveTraumaLevel}`} />
-                <SimulatedBadge label={`SIM ${rec.hospital.sim_pm_rahat_status}`} />
-                <SimulatedBadge
-                  label={`SIM ER ${rec.hospital.sim_er_load_pct}% • ICU ${rec.hospital.sim_icu_beds_available}`}
-                />
-              </div>
+              <p className="mt-1 font-mono text-xs tabular-nums text-slate-600">
+                SIM L{rec.effectiveTraumaLevel} · PM-RAHAT {rec.hospital.sim_pm_rahat_status} · ER{' '}
+                {rec.hospital.sim_er_load_pct}% · {rec.hospital.sim_icu_beds_available} ICU
+              </p>
 
               <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2.5 text-sm">
                 <div>
                   <dt className="text-xs text-slate-500">Road Dist</dt>
-                  <dd className="font-mono font-bold text-slate-900">{rec.distanceKm} km</dd>
+                  <dd className="font-mono font-bold tabular-nums text-slate-900">{rec.distanceKm} km</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-slate-500">Travel ETA</dt>
-                  <dd className="font-mono font-bold text-slate-900">{rec.travelEtaMin} min</dd>
+                  <dd className="font-mono font-bold tabular-nums text-slate-900">{rec.travelEtaMin} min</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-slate-500">ETDC Score</dt>
-                  <dd className="font-mono font-bold text-emerald-800">{rec.etdcMin} min</dd>
+                  <dd className="font-mono font-bold tabular-nums text-emerald-800">{rec.etdcMin} min</dd>
                 </div>
               </dl>
 
@@ -478,7 +492,7 @@ export function DispatchView({
                 onClick={() =>
                   executeDispatch({ hospitalId: recRow.id, etaMinutes: rec.travelEtaMin })
                 }
-                className="mt-3.5 w-full rounded-lg bg-emerald-700 px-3.5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                className="mt-3.5 w-full rounded-md bg-emerald-700 px-3.5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
               >
                 {dispatchingId === recRow.id
                   ? 'Dispatching & Sending Mock Handover...'
@@ -487,17 +501,17 @@ export function DispatchView({
             </div>
 
             {/* Nearest Baseline Comparison Card (Compact) */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold uppercase tracking-wide text-slate-500">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
                   Nearest Distance Baseline
                 </span>
                 {!near.capabilityMatch ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-800">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">
                     <ShieldAlert className="h-3 w-3" /> Capability Mismatch
                   </span>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                     Capable
                   </span>
                 )}
@@ -505,27 +519,20 @@ export function DispatchView({
 
               <div className="mt-1.5 flex items-baseline justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-900">{near.hospital.name}</h3>
-                <span className="font-mono text-sm font-bold text-red-700">
+                <span className="font-mono text-sm font-bold tabular-nums text-red-700">
                   {near.etdcMin}m ETDC
                 </span>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-                <SimulatedBadge
-                  label={
-                    near.capabilityDowngraded
-                      ? `SIM L${near.hospital.sim_trauma_level}->L${near.effectiveTraumaLevel}`
-                      : `SIM L${near.effectiveTraumaLevel}`
-                  }
-                />
-                <SimulatedBadge label={`SIM ER ${near.hospital.sim_er_load_pct}%`} />
-                <span className="font-mono">
-                  {near.distanceKm} km • {near.travelEtaMin}m travel
-                </span>
-              </div>
+              <p className="mt-1 font-mono text-xs tabular-nums text-slate-600">
+                {near.capabilityDowngraded
+                  ? `SIM L${near.hospital.sim_trauma_level}→L${near.effectiveTraumaLevel}`
+                  : `SIM L${near.effectiveTraumaLevel}`}{' '}
+                · ER {near.hospital.sim_er_load_pct}% · {near.distanceKm} km · {near.travelEtaMin}m travel
+              </p>
 
               {liveDecision.avoidedTransfer && (
-                <p className="mt-2 rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900">
+                <p className="mt-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-900">
                   Simulated routing avoids an inter-hospital secondary transfer.
                 </p>
               )}
@@ -582,7 +589,7 @@ export function DispatchView({
                             </span>
                           )}
                           {item.freshnessStatus !== 'FRESH' && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-2 py-0.5 font-mono text-xs font-semibold text-violet-900">
+                            <span className="inline-flex items-center gap-0.5 rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-900">
                               <Clock className="h-2.5 w-2.5" />
                               {item.freshnessStatus === 'CRITICAL_STALE'
                                 ? `Call ER (+${item.stalenessPenaltyMin}m)`
@@ -590,16 +597,12 @@ export function DispatchView({
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <SimulatedBadge label={`SIM L${row.sim_trauma_level}`} />
-                          <SimulatedBadge
-                            label={`SIM ER ${row.sim_er_load_pct}% • ICU ${row.sim_icu_beds_available}`}
-                          />
-                          <span className="font-mono text-xs text-slate-700">
-                            ETA {item.travelEtaMin}m •{' '}
-                            <strong className="text-slate-950">{item.etdcMin}m ETDC</strong>
-                          </span>
-                        </div>
+                        <p className="mt-1 font-mono text-xs tabular-nums text-slate-600">
+                          SIM L{row.sim_trauma_level} · {row.sim_pm_rahat_status} · ER{' '}
+                          {row.sim_er_load_pct}% · {row.sim_icu_beds_available} ICU · ETA{' '}
+                          {item.travelEtaMin}m ·{' '}
+                          <strong className="text-slate-950">{item.etdcMin}m ETDC</strong>
+                        </p>
                       </div>
 
                       <button

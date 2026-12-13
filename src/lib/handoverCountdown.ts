@@ -14,6 +14,17 @@ export function getHandoverArrivalEpochMs(
   return safeAnchorMs + Number(handover.eta_minutes) * 60 * 1000;
 }
 
+export function computeHandoverRemainingSeconds(
+  dispatchedAtIso: string,
+  etaMinutes: number,
+  nowMs: number = Date.now()
+): number {
+  const anchorMs = new Date(dispatchedAtIso).getTime();
+  const safeAnchorMs = Number.isFinite(anchorMs) ? anchorMs : nowMs;
+  const arrivalMs = safeAnchorMs + Number(etaMinutes) * 60 * 1000;
+  return Math.max(0, Math.floor((arrivalMs - nowMs) / 1000));
+}
+
 export function getHandoverSecondsRemaining(
   handover: Pick<HandoverRow, 'created_at' | 'eta_minutes' | 'mock_packet_payload'>,
   nowMs: number = Date.now()

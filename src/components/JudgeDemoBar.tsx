@@ -26,75 +26,76 @@ export function JudgeDemoBar() {
   }
 
   return (
-    <section aria-label="Judge Demo Access" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-700">
-          One-Click Demo Workspaces
-        </h2>
-        <span className="text-xs font-medium text-emerald-700">
-          Supabase Auth + RLS
+    <section
+      aria-label="Judge Demo Access"
+      className="rounded-lg border border-slate-200 bg-white p-4"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3">
+        <h2 className="text-sm font-semibold text-slate-950">Judge Demo Access</h2>
+        <span className="text-xs text-slate-500">
+          Real Supabase Auth + RLS — no sign-up required
         </span>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">
+        <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
           {error}
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-3">
         <button
           type="button"
           disabled={loadingRole !== null}
           onClick={() => handleDemoClick('dispatch')}
-          className="group flex items-center justify-between rounded-xl border border-slate-900 bg-slate-900 px-4 py-4 text-left text-white shadow-sm transition-colors hover:bg-slate-800 disabled:opacity-60"
+          className="group flex items-center justify-between rounded-md border border-slate-300 bg-white px-3.5 py-3 text-left text-slate-950 transition-colors hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
         >
-          <div className="flex items-center gap-3">
-            <Radio className="h-5 w-5 shrink-0 text-amber-300" />
+          <div className="flex items-center gap-2.5">
+            <Radio className="h-4 w-4 shrink-0 text-slate-900" />
             <div>
-              <div className="text-base font-semibold">
+              <div className="text-sm font-semibold">
                 {loadingRole === 'dispatch' ? 'Signing in...' : '108 Dispatch'}
               </div>
-              <div className="text-xs text-slate-300">Corridor map &amp; ETDC routing</div>
+              <div className="text-xs text-slate-500">Corridor map &amp; ETDC routing</div>
             </div>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
         </button>
 
         <button
           type="button"
           disabled={loadingRole !== null}
           onClick={() => handleDemoClick('er_desk')}
-          className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-slate-950 shadow-sm transition-colors hover:border-slate-400 disabled:opacity-60"
+          className="group flex items-center justify-between rounded-md border border-slate-300 bg-white px-3.5 py-3 text-left text-slate-950 transition-colors hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
         >
-          <div className="flex items-center gap-3">
-            <Stethoscope className="h-5 w-5 shrink-0 text-emerald-700" />
+          <div className="flex items-center gap-2.5">
+            <Stethoscope className="h-4 w-4 shrink-0 text-emerald-700" />
             <div>
-              <div className="text-base font-semibold">
+              <div className="text-sm font-semibold">
                 {loadingRole === 'er_desk' ? 'Signing in...' : 'Sparsh ER Desk'}
               </div>
               <div className="text-xs text-slate-500">Incoming mock handovers</div>
             </div>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
         </button>
 
         <button
           type="button"
           disabled={loadingRole !== null}
           onClick={() => handleDemoClick('hospital_admin')}
-          className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-4 text-left text-slate-950 shadow-sm transition-colors hover:border-slate-400 disabled:opacity-60"
+          className="group flex items-center justify-between rounded-md border border-slate-300 bg-white px-3.5 py-3 text-left text-slate-950 transition-colors hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
         >
-          <div className="flex items-center gap-3">
-            <Building2 className="h-5 w-5 shrink-0 text-slate-700" />
+          <div className="flex items-center gap-2.5">
+            <Building2 className="h-4 w-4 shrink-0 text-amber-700" />
             <div>
-              <div className="text-base font-semibold">
-                {loadingRole === 'hospital_admin' ? 'Signing in...' : 'Sparsh Admin'}
+              <div className="text-sm font-semibold">
+                {loadingRole === 'hospital_admin' ? 'Signing in...' : 'Sparsh Hospital Admin'}
               </div>
               <div className="text-xs text-slate-500">ER load, ICU &amp; assets</div>
             </div>
           </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
         </button>
       </div>
     </section>
