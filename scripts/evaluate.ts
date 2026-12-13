@@ -2,8 +2,19 @@ import { CRASH_PRESETS } from '../src/config/presets';
 import { ROUTING_CONFIG, scalePenaltyWeights } from '../src/config/routing';
 import { rankHospitalsForCrash } from '../src/lib/routingEngine';
 import { mergeWorstCaseTriage } from '../src/lib/duplicateMerge';
+import { createSeededRng } from '../src/lib/seededRng';
 import { SEED_HOSPITALS } from '../supabase/seed';
-import type { CrashPreset, HospitalRecord, RoutingConfig } from '../src/types';
+import type {
+  AirwayState,
+  AvpuState,
+  BleedingState,
+  CrashMechanism,
+  CrashPreset,
+  HospitalRecord,
+  RoutingConfig,
+  TrafficRegime,
+  TriageInput,
+} from '../src/types';
 
 function applyOverrides(base: HospitalRecord[], preset: CrashPreset): HospitalRecord[] {
   if (!preset.hospitalOverrides?.length) return base;
@@ -47,6 +58,152 @@ function runSuite(config: RoutingConfig) {
     });
     return { preset, decision };
   });
+}
+
+function percentile(nums: number[], p: number): number {
+  if (nums.length === 0) return 0;
+  const sorted = [...nums].sort((a, b) => a - b);
+  const idx = Math.min(sorted.length - 1, Math.floor((p / 100) * (sorted.length - 1)));
+  return Number(sorted[idx].toFixed(2));
+}
+
+function runMonteCarloBenchmark(draws = 500, seed = 2027) {
+  const rng = createSeededRng(seed);
+  const nowMs = Date.parse('2026-12-12T20:00:00.000Z');
+  const trafficPool: TrafficRegime[] = ['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION'];
+  const avpuPool: AvpuState[] = ['A', 'V', 'P', 'U'];
+  const bleedPool: BleedingState[] = ['NONE', 'CONTROLLED', 'SEVERE_UNCONTROLLED'];
+  const airwayPool: AirwayState[] = ['CLEAR', 'COMPROMISED', 'OBSTRUCTED'];
+  const mechPool: CrashMechanism[] = [
+    'LOW_SPEED_FALL',
+    'TWO_WHEELER_MODERATE',
+    'HIGH_SPEED_COLLISION',
+    'PEDESTRIAN_STRUCK',
+    'EJECTION_OR_ROLLOVER',
+  ];
+
+  const savedEtdcList: number[] = [];
+  let nearCapMatches = 0;
+  let recCapMatches = 0;
+  let avoidedTransfers = 0;
+  let stabilizeFirstCount = 0;
+  let stalenessDiversionCount = 0;
+  let saturatedAllL1Count = 0;
+
+  for (let i = 0; i < draws; i++) {
+    const crashLat = 13.02 + rng() * (13.27 - 13.02);
+    const crashLng = 77.49 + rng() * (77.71 - 77.49);
+    const trafficRegime = trafficPool[Math.floor(rng() * trafficPool.length)];
+    const triageInput: TriageInput = {
+      avpu: avpuPool[Math.floor(rng() * avpuPool.length)],
+      bleeding: bleedPool[Math.floor(rng() * bleedPool.length)],
+      airway: airwayPool[Math.floor(rng() * airwayPool.length)],
+      mechanism: mechPool[Math.floor(rng() * mechPool.length)],
+    };
+
+    const perturbedHospitals: HospitalRecord[] = SEED_HOSPITALS.map((h) => {
+      // Vary ER load (+/- 25% plus occasional 98% surge spike)
+      const spike = rng() < 0.12;
+      const loadDelta = Math.round((rng() - 0.5) * 40);
+      const sim_er_load_pct = spike
+        ? 98
+        : Math.max(20, Math.min(100, h.sim_er_load_pct + loadDelta));
+      const sim_icu_beds_available =
+        spike && rng() < 0.6 ? 0 : Math.max(0, h.sim_icu_beds_available + Math.round((rng() - 0.5) * 4));
+
+      // Random critical asset outage (~8% chance per asset when initially true)
+      const sim_capabilities = {
+        ct_scan: h.sim_capabilities.ct_scan ? rng() > 0.06 : false,
+        neurosurgery: h.sim_capabilities.neurosurgery ? rng() > 0.08 : false,
+        blood_bank: h.sim_capabilities.blood_bank ? rng() > 0.06 : false,
+        ot_24x7: h.sim_capabilities.ot_24x7 ? rng() > 0.05 : false,
+      };
+
+      // Random status staleness 0..360 minutes (0..6h)
+      const ageMin = Math.floor(rng() * 360);
+      const status_updated_at = new Date(nowMs - ageMin * 60_000).toISOString();
+
+      return {
+        ...h,
+        sim_er_load_pct,
+        sim_icu_beds_available,
+        sim_capabilities,
+        status_updated_at,
+      };
+    });
+
+    const decision = rankHospitalsForCrash({
+      crashLat,
+      crashLng,
+      trafficRegime,
+      triageInput,
+      hospitals: perturbedHospitals,
+      nowMs,
+    });
+
+    savedEtdcList.push(decision.etdcSavedMin);
+    if (decision.nearestHospital.capabilityMatch) nearCapMatches += 1;
+    if (decision.recommendedHospital.capabilityMatch) recCapMatches += 1;
+    if (decision.avoidedTransfer) avoidedTransfers += 1;
+    if (decision.stabilizeFirstAdvisory) stabilizeFirstCount += 1;
+
+    // Compare against fresh-only run to count staleness-driven diversions
+    const freshHospitals = perturbedHospitals.map((h) => ({
+      ...h,
+      status_updated_at: new Date(nowMs - 5 * 60_000).toISOString(),
+    }));
+    const freshDecision = rankHospitalsForCrash({
+      crashLat,
+      crashLng,
+      trafficRegime,
+      triageInput,
+      hospitals: freshHospitals,
+      nowMs,
+    });
+    if (
+      decision.recommendedHospital.hospital.code !==
+      freshDecision.recommendedHospital.hospital.code
+    ) {
+      stalenessDiversionCount += 1;
+    }
+
+    // Track saturated-all-L1 edge case (every effective L1 hospital overloaded or 0 ICU)
+    const effL1s = decision.rankedHospitals.filter((r) => r.effectiveTraumaLevel === 1);
+    if (
+      effL1s.length === 0 ||
+      effL1s.every((r) => r.isOverloaded || r.hospital.sim_icu_beds_available === 0)
+    ) {
+      saturatedAllL1Count += 1;
+    }
+  }
+
+  const pct = (n: number) => `${((n / draws) * 100).toFixed(1)}%`;
+
+  console.log('');
+  console.log(
+    `### 500-Crash Seeded Monte Carlo Corridor Benchmark — SIMULATION RESULTS (seed=${seed}, assumed weights, SIMULATED hospital states)`
+  );
+  console.log('');
+  console.log('| Benchmark Metric | Simulated Result |');
+  console.log('| :--- | :--- |');
+  console.log(
+    `| Capability Match Rate (Nearest -> Recommended) | ${pct(nearCapMatches)} (${nearCapMatches}/${draws}) -> ${pct(recCapMatches)} (${recCapMatches}/${draws}) |`
+  );
+  console.log(
+    `| Secondary Transfers Avoided | ${pct(avoidedTransfers)} (${avoidedTransfers}/${draws}) |`
+  );
+  console.log(
+    `| Simulated ETDC Saved (Mean / P50 / P90) | ${mean(savedEtdcList)} min / ${percentile(savedEtdcList, 50)} min / ${percentile(savedEtdcList, 90)} min |`
+  );
+  console.log(
+    `| Stabilize-First Advisory Trigger Rate | ${pct(stabilizeFirstCount)} (${stabilizeFirstCount}/${draws}) |`
+  );
+  console.log(
+    `| Staleness Diversion Rate (vs Fresh Baseline) | ${pct(stalenessDiversionCount)} (${stalenessDiversionCount}/${draws}) |`
+  );
+  console.log(
+    `| Saturated / Degraded All-L1 Edge Case Rate | ${pct(saturatedAllL1Count)} (${saturatedAllL1Count}/${draws}) |`
+  );
 }
 
 function main() {
@@ -233,6 +390,8 @@ function main() {
   console.log(
     `| S4. Duplicate Merge Escalation | Caller 1 L3 + Caller 2 L1 -> ${mergedTriage.mergedTriage.level} (score ${mergedTriage.mergedTriage.score}) | ${mergedDec.recommendedHospital.hospital.name} (${mergedDec.recommendedHospital.etdcMin.toFixed(1)}m) | Escalated L3->L1; avoided L3 transfer (${mergedDec.etdcSavedMin.toFixed(1)}m saved) |`
   );
+
+  runMonteCarloBenchmark(500, 2027);
 }
 
 main();

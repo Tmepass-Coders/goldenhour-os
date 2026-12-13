@@ -13,9 +13,11 @@ import {
   Copy,
   Languages,
   MapPin,
+  Moon,
   RefreshCw,
   Send,
   ShieldCheck,
+  Sun,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -138,6 +140,7 @@ export default function PublicReporterPage() {
 
   const [browserOffline, setBrowserOffline] = useState(false);
   const [simulatedOffline, setSimulatedOffline] = useState(false);
+  const [nightMode, setNightMode] = useState(false);
   const [pendingQueue, setPendingQueue] = useState<QueuedIncidentItem[]>([]);
   const [flushingQueue, setFlushingQueue] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -432,17 +435,35 @@ export default function PublicReporterPage() {
     : 0;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div
+      className={`min-h-screen transition-colors ${
+        nightMode ? 'bg-[#0B1120] text-[#F8FAFC]' : 'bg-[#F8FAFC] text-[#0F172A]'
+      }`}
+    >
       {/* Compact Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <header
+        className={`sticky top-0 z-30 border-b ${
+          nightMode
+            ? 'border-slate-800 bg-[#0F172A]'
+            : 'border-slate-200 bg-white'
+        }`}
+      >
+        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-700 text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-red-700 text-white">
               <Activity className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-sm font-bold text-slate-950">{t.appTitle}</h1>
-              <p className="text-xs text-slate-500">{w.headerSub}</p>
+              <h1
+                className={`text-sm font-bold ${
+                  nightMode ? 'text-slate-50' : 'text-slate-950'
+                }`}
+              >
+                {t.appTitle}
+              </h1>
+              <p className={`text-xs ${nightMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {w.headerSub}
+              </p>
             </div>
           </div>
 
@@ -450,14 +471,24 @@ export default function PublicReporterPage() {
             <div
               role="group"
               aria-label="Language Switcher"
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-sm font-bold"
+              className={`inline-flex items-center rounded-md border p-0.5 text-xs font-bold ${
+                nightMode
+                  ? 'border-slate-700 bg-slate-900'
+                  : 'border-slate-200 bg-slate-100'
+              }`}
             >
-              <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
+              <Languages className="mx-1 h-3.5 w-3.5 text-slate-400" />
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`rounded-md px-2.5 py-1 transition-colors ${
-                  lang === 'en' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-950'
+                className={`rounded px-2 py-1 transition-colors ${
+                  lang === 'en'
+                    ? nightMode
+                      ? 'bg-slate-100 text-slate-950'
+                      : 'bg-slate-900 text-white'
+                    : nightMode
+                      ? 'text-slate-300 hover:text-white'
+                      : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 EN
@@ -465,8 +496,14 @@ export default function PublicReporterPage() {
               <button
                 type="button"
                 onClick={() => setLang('kn')}
-                className={`rounded-md px-2.5 py-1 transition-colors ${
-                  lang === 'kn' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-950'
+                className={`rounded px-2 py-1 transition-colors ${
+                  lang === 'kn'
+                    ? nightMode
+                      ? 'bg-slate-100 text-slate-950'
+                      : 'bg-slate-900 text-white'
+                    : nightMode
+                      ? 'text-slate-300 hover:text-white'
+                      : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 ಕನ್ನಡ
@@ -474,13 +511,34 @@ export default function PublicReporterPage() {
               <button
                 type="button"
                 onClick={() => setLang('hi')}
-                className={`rounded-md px-2.5 py-1 transition-colors ${
-                  lang === 'hi' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:text-slate-950'
+                className={`rounded px-2 py-1 transition-colors ${
+                  lang === 'hi'
+                    ? nightMode
+                      ? 'bg-slate-100 text-slate-950'
+                      : 'bg-slate-900 text-white'
+                    : nightMode
+                      ? 'text-slate-300 hover:text-white'
+                      : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
                 हिन्दी
               </button>
             </div>
+
+            <button
+              type="button"
+              aria-label={nightMode ? 'Switch to Daytime Mode' : 'Switch to Night Low-Glare Mode'}
+              title={nightMode ? 'Daytime Mode' : 'Night / Low-Glare Mode'}
+              onClick={() => setNightMode((n) => !n)}
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                nightMode
+                  ? 'border-amber-500/50 bg-slate-800 text-amber-300'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {nightMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{nightMode ? 'Day' : 'Night'}</span>
+            </button>
 
             <button
               type="button"
@@ -632,16 +690,30 @@ export default function PublicReporterPage() {
           </section>
         ) : (
           /* VIEW B: ONE-QUESTION-PER-STEP MOBILE WIZARD */
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section
+            className={`rounded-lg border p-5 sm:p-6 ${
+              nightMode
+                ? 'border-slate-800 bg-[#111827] text-slate-100'
+                : 'border-slate-200 bg-white text-slate-950'
+            }`}
+          >
             {/* Step Progress Indicator */}
             <div className="mb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="whitespace-nowrap font-mono font-bold text-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span
+                  className={`whitespace-nowrap font-mono font-bold tabular-nums ${
+                    nightMode ? 'text-slate-100' : 'text-slate-900'
+                  }`}
+                >
                   {w.stepOf(step)}
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
+                <span
+                  className={`inline-flex items-center gap-1 font-medium ${
+                    nightMode ? 'text-emerald-400' : 'text-emerald-800'
+                  }`}
+                >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  {t.privacyBadge}
+                  No name, phone, or photo collected
                 </span>
               </div>
 
@@ -682,8 +754,8 @@ export default function PublicReporterPage() {
             {/* STEP 1: Consciousness (AVPU) */}
             {step === 1 && (
               <fieldset className="space-y-3">
-                <legend className="text-lg font-bold text-slate-950">{t.step1Title}</legend>
-                <p className="text-sm text-slate-600">{t.step1Hint}</p>
+                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step1Title}</legend>
+                <p className={`text-sm ${nightMode ? 'text-slate-300' : 'text-slate-600'}`}>{t.step1Hint}</p>
                 <div className="grid gap-2.5 pt-1">
                   {(['A', 'V', 'P', 'U'] as AvpuState[]).map((val) => {
                     const opt = t.avpuOptions[val];
@@ -730,7 +802,7 @@ export default function PublicReporterPage() {
             {/* STEP 2: Bleeding */}
             {step === 2 && (
               <fieldset className="space-y-3">
-                <legend className="text-lg font-bold text-slate-950">{t.step2Title}</legend>
+                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step2Title}</legend>
                 <div className="grid gap-2.5 pt-1">
                   {(['NONE', 'CONTROLLED', 'SEVERE_UNCONTROLLED'] as BleedingState[]).map((val) => {
                     const opt = t.bleedingOptions[val];
@@ -776,7 +848,7 @@ export default function PublicReporterPage() {
             {/* STEP 3: Breathing / Airway */}
             {step === 3 && (
               <fieldset className="space-y-3">
-                <legend className="text-lg font-bold text-slate-950">{t.step3Title}</legend>
+                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step3Title}</legend>
                 <div className="grid gap-2.5 pt-1">
                   {(['CLEAR', 'COMPROMISED', 'OBSTRUCTED'] as AirwayState[]).map((val) => {
                     const opt = t.airwayOptions[val];
@@ -822,7 +894,7 @@ export default function PublicReporterPage() {
             {/* STEP 4: Crash Mechanism */}
             {step === 4 && (
               <fieldset className="space-y-3">
-                <legend className="text-lg font-bold text-slate-950">{t.step4Title}</legend>
+                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step4Title}</legend>
                 <div className="grid gap-2.5 pt-1">
                   {(
                     [
@@ -865,7 +937,7 @@ export default function PublicReporterPage() {
             {step === 5 && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold text-slate-950">{t.step5Title}</h2>
+                  <h2 className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step5Title}</h2>
                   <button
                     type="button"
                     onClick={handleUseGps}
@@ -1012,14 +1084,20 @@ export default function PublicReporterPage() {
         )}
 
         {/* Collapsible 2G SMS Backup & Offline Queue Drawer (Auto-expanded when offline or queued) */}
-        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <section
+          className={`rounded-lg border ${
+            nightMode
+              ? 'border-slate-800 bg-[#111827] text-slate-100'
+              : 'border-slate-200 bg-white text-slate-950'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setBackupOpen((o) => !o)}
             className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-slate-900">{w.backupDrawer}</span>
+              <span className={`text-sm font-bold ${nightMode ? 'text-slate-100' : 'text-slate-900'}`}>{w.backupDrawer}</span>
               <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
                 {displayedSmsString.length}/160 chars
               </span>

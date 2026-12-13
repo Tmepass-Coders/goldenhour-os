@@ -1,12 +1,12 @@
 # GoldenHour OS (v2) — Verification & Simulation Evaluation Report
 
-> **Important Disclaimer:** All hospital trauma tiers, PM-RAHAT statuses, ER loads, ICU counts, critical asset toggles, and ETDC penalty weights evaluated below are **SIMULATED engineering assumptions** (not clinically validated protocols or live hospital telemetry). These numbers measure deterministic internal model behavior across reproducible Bengaluru North/Northwest corridor scenarios—they are **not** real-world clinical outcome claims.
+> **Important Disclaimer:** All hospital trauma tiers, PM-RAHAT statuses, ER loads, ICU counts, critical asset toggles, and ETDC penalty weights evaluated below are **SIMULATED engineering assumptions** (not clinically validated protocols or live hospital telemetry). These numbers measure deterministic internal model behavior across reproducible Bengaluru North/Northwest corridor scenarios — they are **not** real-world clinical outcome claims.
 
 ---
 
 ## 1. Automated Unit Test Verification (`npm test`)
 
-Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/stage3.test.ts`): **34 / 34 tests passing**.
+Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/stage3.test.ts`): **39 / 39 tests passing**.
 
 | Test File / Suite | Tests | Verified Behaviors |
 | :--- | :---: | :--- |
@@ -14,7 +14,7 @@ Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/
 | `tests/coreEngine.test.ts` — Routing Engine | **6** | Avalahalli L1 bypass past L3 clinic (avoided transfer), Avalahalli L3 kept local (zero false bypass), deterministic tie-breaking, all-hospitals-full overload warning, missing-L1 graceful fallback, Haversine fallback outside precomputed zones. |
 | `tests/coreEngine.test.ts` — SMS & Offline Queue | **2** | Single-segment `<=160`-char GSM-7 SMS round-trip encode/decode + malformed rejection; offline queue idempotency & retry handling. |
 | `tests/stage2.test.ts` — Duplicate Merge, Escalation, SMS Ingest & Rate Limit | **9** | Merge within `<=300 m` & `<=10 min`; non-merge at `>300 m`, `>10 min`, or closed (`handed_over`) incidents; worst-case escalation (`L3 -> L1` and additive `L2 + L2 -> L1`); non-downgrade guarantee (`L1` never downgraded by milder caller); rural 2G SMS decode -> `HAVERSINE_FALLBACK` routing; sliding-window per-IP rate limiter & window reset. |
-| `tests/stage3.test.ts` — Staleness, Asset Downgrades & Explainability | **6** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m CRITICAL_STALE`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) downgrade; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights. |
+| `tests/stage3.test.ts` — Staleness, Asset Downgrades, Stabilize-First, Countdown & PRNG | **11** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m CRITICAL_STALE`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) & 24x7 OT OFF (`L2 -> L3`) downgrades; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights; ER countdown anchor stability (`dispatched_at` ignoring `updated_at`); Two-Stage Stabilize-First advisory trigger & non-trigger guards; deterministic seeded PRNG (`seed=2027`). |
 
 ---
 
@@ -26,6 +26,7 @@ Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/
 * Zero ICU beds for L1 trauma: `+18m`
 * Data freshness (staleness): `<=2h: 0m (FRESH)`, `2–4h: +6m (STALE)`, `>4h: +15m (CRITICAL_STALE — Call ER)`
 * PM-RAHAT tie-breaker: `DESIGNATED: 0m`, `LITE: +0.5m`, `NON_DESIGNATED: +2.0m`
+* Two-Stage Stabilize-First thresholds: L1 travel `>20m` with immediate airway obstruction / severe uncontrolled bleeding + non-overloaded stabilization hospital `<=8m`
 
 | Scenario | Triage | Route Source | Nearest Hospital (ETDC min) | Recommended Hospital (ETDC min) | ETDC Improvement (min) | Cap. Match (Near -> Rec) | Avoided Transfer |
 | :--- | :---: | :--- | :--- | :--- | :---: | :---: | :---: |
@@ -37,10 +38,10 @@ Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/
 | 6. Low-Severity L3 Fall (Avalahalli — Local Stabilization) | L3 (score 0) | `PRECOMPUTED_CORRIDOR` | Navachethana Hospital (8.5) | Navachethana Hospital (8.5) | 0.0 | Yes -> Yes | No |
 
 ### Simulation Summary Metrics (Baseline Weights)
-* **Mean ETDC Improvement:** `19.45 min` (simulated)
-* **Median ETDC Improvement:** `17.95 min` (simulated)
 * **Capability Match Rate:** `3/6 (Nearest) -> 6/6 (Recommended)`
 * **Simulated Secondary Transfers Avoided:** `3/6`
+* **Mean ETDC Improvement:** `19.45 min` (simulated, weight-dependent)
+* **Median ETDC Improvement:** `17.95 min` (simulated, weight-dependent)
 
 ---
 
@@ -74,10 +75,25 @@ Evaluated on the Avalahalli L1 head-injury crash (`13.1365, 77.5646`, `FREE_FLOW
 
 ---
 
-## 5. Honest Methodological Notes
+## 5. 500-Crash Seeded Monte Carlo Corridor Benchmark — SIMULATION RESULTS (`seed=2027`)
 
-1. **Improvements depend directly on assumed penalty weights:** Scaling all penalty weights by `-50% / baseline / +50%` shifts mean simulated ETDC improvement across `7.75 / 19.45 / 31.38 min`. The stronger engineering validation is **decision stability**: **5 of 6** baseline corridor recommendations stay identical across a 3× span of penalty weights, and all 4 Stage 3 stress tests trigger the exact expected safety diversion or escalation.
+Deterministic mulberry32 PRNG (`seed=2027`, `src/lib/seededRng.ts`) sampling 500 crashes across the Bengaluru North/NW bounding box (`lat 13.02..13.27`, `lng 77.49..77.71`) with randomized triage severity, traffic regime, ER surge spikes, random critical asset outages, and random hospital telemetry staleness (`0..6h`), using assumed penalty weights and SIMULATED hospital states:
+
+| Benchmark Metric | Simulated Result |
+| :--- | :--- |
+| Capability Match Rate (Nearest -> Recommended) | `36.0% (180/500) -> 89.8% (449/500)` |
+| Secondary Transfers Avoided | `53.8% (269/500)` |
+| Simulated ETDC Saved (Mean / P50 / P90) | `20.3 min / 13.2 min / 52 min` |
+| Stabilize-First Advisory Trigger Rate | `1.0% (5/500)` |
+| Staleness Diversion Rate (vs Fresh Baseline) | `25.8% (129/500)` |
+| Saturated / Degraded All-L1 Edge Case Rate | `0.4% (2/500)` |
+
+---
+
+## 6. Honest Methodological Notes
+
+1. **Structural behavior vs weight-dependent minutes:** Scaling all penalty weights by `-50% / baseline / +50%` shifts mean simulated ETDC improvement across `7.75 / 19.45 / 31.38 min`. The stronger engineering validation is **structural reliability**: **5 of 6** baseline recommendations remain identical across a `3×` weight span, capability match rises from `36.0% → 89.8%` across 500 perturbed corridor crashes, and all 4 Stage 3 stress tests trigger the exact expected safety diversion or escalation.
 2. **Scenarios 1 and 6 show `0.0 min` improvement by design:**
    * **Scenario 1 (NH-44 Hebbal, L2):** Nearest `Manipal Hospital Hebbal` and `Aster CMI Hospital` are both L1-capable PM-RAHAT Designated hospitals tied at `10.7m` ETDC; at `+50%` weights, congestion penalty pushes the choice to less-loaded `Ramaiah Memorial Hospital` (`12.4m`).
    * **Scenario 6 (Avalahalli, L3 minor fall):** Intentionally routes to nearest local L3 `PM-RAHAT Lite` clinic (`Navachethana Hospital`, `8.5m`, `0.0m` bypass) so minor injuries do not crowd tertiary trauma centers.
-3. **Clinical calibration required before live use:** All routing weights and triage point thresholds must be calibrated against real 108 EMS outcomes during the 30-day shadow-mode pilot before influencing real ambulance dispatch.
+3. **Clinical calibration required before live use:** All routing weights, Stabilize-First thresholds, and triage point cutoffs must be calibrated against real 108 EMS outcomes during the 30-day shadow-mode pilot before influencing real ambulance dispatch.

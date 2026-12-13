@@ -89,6 +89,15 @@ export const ROUTING_CONFIG: RoutingConfig = {
   // ASSUMPTION (not clinically validated): Max distance (km) from a precomputed corridor anchor
   // before switching to Haversine + circuity fallback.
   precomputedZoneMatchRadiusKm: 4.0,
+
+  // ASSUMPTION (not clinically validated): Thresholds for Two-Stage "Stabilize-First" advisory
+  // (operationalizing PM-RAHAT Lite stabilization + referral) when an immediately life-threatening
+  // airway obstruction or severe uncontrolled hemorrhage occurs far (>20m) from definitive L1 care
+  // and a non-overloaded stabilization hospital is reachable within <=8m.
+  stabilizeFirst: {
+    minL1TravelMinutes: 20,
+    maxStabilizationTravelMinutes: 8,
+  },
 };
 
 /**

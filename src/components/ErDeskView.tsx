@@ -115,7 +115,7 @@ export function ErDeskView({
   return (
     <div className="space-y-5">
       {/* Top Incoming Ambulance Strip */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="handover-select" className="text-sm font-bold uppercase text-slate-500">
@@ -144,24 +144,21 @@ export function ErDeskView({
             )}
           </div>
           {linkedHospital && (
-            <div className="flex flex-wrap items-center gap-1.5 text-sm text-slate-600">
-              <span>
-                Receiving ER: <strong className="text-slate-900">{linkedHospital.name}</strong>
-              </span>
-              <SimulatedBadge label={`SIM L${linkedHospital.sim_trauma_level}`} />
-              <SimulatedBadge label={`SIM ${linkedHospital.sim_pm_rahat_status}`} />
-            </div>
+            <p className="font-mono text-xs text-slate-600">
+              Receiving ER: <strong className="font-sans text-sm text-slate-900">{linkedHospital.name}</strong>{' '}
+              · SIM L{linkedHospital.sim_trauma_level} · PM-RAHAT {linkedHospital.sim_pm_rahat_status}
+            </p>
           )}
         </div>
 
         {/* High-Visibility ETA Countdown */}
-        <div className="flex items-center gap-3 rounded-xl bg-slate-900 px-5 py-3 text-white">
+        <div className="flex items-center gap-3 rounded-lg border border-slate-900 bg-slate-900 px-5 py-2.5 text-white">
           <Clock className="h-5 w-5 text-emerald-400" />
           <div>
             <div className="font-mono text-xs uppercase tracking-wider text-slate-400">
               Pre-Arrival ETA
             </div>
-            <div className="font-mono text-2xl font-extrabold leading-tight">
+            <div className="font-mono text-2xl font-extrabold leading-tight tabular-nums">
               {formatCountdown(secondsLeft)}
             </div>
           </div>

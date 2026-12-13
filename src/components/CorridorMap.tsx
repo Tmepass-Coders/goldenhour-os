@@ -186,12 +186,12 @@ export default function CorridorMap({
   }, [crashLat, crashLng, locationLabel, nearest, recommended, allRanked]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2.5 text-xs">
         <span className="font-bold text-slate-900">
           Bengaluru North/NW Corridor Map
         </span>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-red-700" /> Crash
           </span>
@@ -204,7 +204,7 @@ export default function CorridorMap({
           </span>
         </div>
       </div>
-      <div ref={containerRef} className="h-[340px] w-full lg:h-[400px]" />
+      <div ref={containerRef} className="h-[360px] w-full lg:h-[410px]" />
     </div>
   );
 }
