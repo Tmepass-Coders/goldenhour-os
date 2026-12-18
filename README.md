@@ -1,12 +1,14 @@
 # GoldenHour OS
 
+**Road Safety Innovation Challenge 2027 · IIT Madras**
+
 **Theme 3 · Emergency Care that Saves Crash Victims**
 
 GoldenHour OS is a road-crash response prototype for the Bengaluru North and Northwest highway corridor. It connects a bystander’s report to a dispatcher’s hospital decision and gives the receiving emergency department an estimated arrival time and a structured handover before the ambulance arrives.
 
 A trip to the closest facility can turn into a second transfer if the first hospital lacks the resources the patient needs. GoldenHour OS compares road travel time with simulated trauma capability, ER load, ICU availability, and data freshness so dispatchers can see the trade-offs before choosing a hospital.
 
-[Open the hosted prototype](https://goldenhour-os.vercel.app/) · [Run locally](#run-locally) · [See the benchmark](#simulation-results)
+[Run the guided demo locally](#run-locally) · [See the benchmark](#simulation-results) · [Judges’ FAQ](docs/faq-judges.md) · [Hosted prototype](https://goldenhour-os.vercel.app/)
 
 > **Prototype.** Hospital capabilities, occupancy, ICU availability, PM-RAHAT designations, and routing weights are simulated. Hospital coordinates are approximate. The app has no connection to official emergency dispatch, e-DAR, or NHA systems. **In a real emergency, call 108.**
 
@@ -24,23 +26,23 @@ From the home page, choose **Run guided demo**, or open `/demo`. The walkthrough
 
 ```mermaid
 flowchart LR
-    A["Bystander<br/>Four observations + confirmed location"]
-    B["Public report API<br/>Rate limit, merge duplicates, queue for review"]
-    C["Dispatch<br/>Confirm the report, then compare hospital estimates"]
+    A["Bystander report<br/>Four observations and a confirmed location"]
+    B["Report intake<br/>Rate limit web submissions and merge eligible duplicates"]
+    Q["Dispatcher review<br/>Confirm or dismiss an unassigned report"]
+    C["Hospital options<br/>Dispatcher chooses a destination"]
     D["Receiving ER<br/>Countdown, checklist, mock handover"]
     E["Hospital admin<br/>ER load, ICU beds, trauma resources"]
-    F["On-device queue<br/>Retry on reconnect or copy the SMS code"]
-    A --> B --> C --> D
+    F["On-device queue or manual 2G SMS"]
+    A --> B --> Q -->|"Confirm report"| C -->|"Authorize dispatch"| D
     E --> C
-    A -->|"Weak or unavailable data"| F
-    F -->|"Sync when online"| B
-    F -->|"Manual SMS code entry"| B
+    A -->|"Data unavailable"| F
+    F -->|"Sync online or enter SMS in dispatch"| B
 ```
 
 | Workspace | What it does |
 | --- | --- |
 | [Public reporter](src/app/report/page.tsx) · `/report` | Supports English, Kannada, and Hindi. Begins with four unanswered injury questions. The reporter chooses GPS or a corridor landmark and confirms the location before the app can submit, queue, or generate a backup code. No account, name, phone number, or photo is requested. |
-| [Dispatch](src/app/ops/dispatch/page.tsx) · `/ops/dispatch` | Shows incident priority, compares the nearest and recommended hospitals, explains penalties, and allows a dispatcher to override the recommendation with a recorded reason. Includes six crash presets and a 2G SMS decoder. |
+| [Dispatch](src/app/ops/dispatch/page.tsx) · `/ops/dispatch` | Reviews incoming web and SMS reports, then compares hospital options for confirmed incidents. Shows score components and status age, and records the reason for an override. Includes six crash presets and a 2G SMS decoder. |
 | [ER desk](src/app/ops/er/page.tsx) · `/ops/er` | Shows hospital-scoped handovers, an ETA anchored to dispatch time, the readiness checklist, and a PM-RAHAT-style **mock** packet. |
 | [Hospital admin](src/app/ops/hospital/page.tsx) · `/ops/hospital` | Updates simulated ER load, trauma ICU bed counts, CT, neurosurgery, blood bank, and operating theatre availability. The dispatcher sees status freshness and capability changes. |
 
@@ -53,9 +55,16 @@ ETDC = travel ETA + ER congestion + trauma capability gap
        + no trauma ICU beds for L1 + stale status + PM-RAHAT tie-breaker
 ```
 
-Travel estimates use a [corridor road-time table](src/data/corridorRoutes.ts) and a straight-line distance fallback adjusted for road distance and traffic. The [triage rules](src/config/triage.ts) assign an L1, L2, or L3 requirement from the four reported observations. The [routing engine](src/lib/routingEngine.ts) can downgrade an effective trauma tier when a critical resource is unavailable. Dispatch flags stale hospital status and [excludes unverified claims](docs/data-freshness.md) when a facility with usable data is available. An L1 safeguard prioritizes eligible tier matches and warns dispatch when a lower-tier recommendation is shown. A dispatcher can see each score component and a prototype stabilize-first advisory when the scenario triggers one.
+Travel estimates use a [corridor road-time table](src/data/corridorRoutes.ts) and a straight-line distance fallback adjusted for road distance and traffic. The [triage rules](src/config/triage.ts) assign an L1, L2, or L3 requirement from the four reported observations. The [routing engine](src/lib/routingEngine.ts) can downgrade a facility’s simulated effective trauma tier when critical resources are unavailable. See the [weight assumptions and evidence gaps](docs/weights.md).
 
-After the app has cached its public screens, the reporter can open on a weak or absent data connection. A confirmed report can be stored on the device for later sync or copied as a one-segment GSM-7 code for manual entry in the dispatch demo. The backend checks whether repeat reports fall within 300 metres and 10 minutes of an open case, then merges eligible reports and keeps the highest severity observed. A token-scoped receipt tracks the submitted report. Web and SMS reports require dispatcher confirmation before hospital routing. A separate dispatch action sends the assigned ER a mock handover.
+- **Status freshness.** Dispatch can see the age of every status. After 120 minutes, the interface asks the dispatcher to confirm it by phone. After 240 minutes, the engine treats the status as unverified and excludes the facility while any hospital has usable status. If every facility is unverified, it shows the closest option with a call-to-confirm warning. [Freshness rules](docs/data-freshness.md)
+- **L1 safeguard.** When the score favours a lower tier, the engine prefers an eligible L1 facility within the configured ER load, zero-ICU, and status-age penalty ceiling. The default ceiling is 45 model minutes. If every eligible L1 facility exceeds it and a lower tier leads on score, dispatch sees an explicit exception warning. [Simulation evaluation](evaluation.md#6-methodological-notes)
+
+### Offline intake and dispatcher review
+
+Once the public screens are cached, a bystander can save a report on the device and sync it when data returns. They can also copy a one-segment GSM-7 code for manual entry in the dispatch workspace. The intake API groups eligible reports within 300 metres and 10 minutes of an open case and keeps the most severe observations across the reports. A token-scoped receipt tracks the submission.
+
+Web and SMS intake both enter the review queue. The dispatcher checks the location and observations, then confirms the report to open hospital routing. An unassigned report can be dismissed. After choosing a destination, the dispatcher authorizes the mock handover separately. If a dispatcher overrides the recommendation, the assignment, handover and recorded reason are saved together. [Responsible design](docs/responsible-design.md)
 
 ## Simulation results
 
@@ -78,7 +87,9 @@ xychart-beta
 
 The closest-capable and available baseline requires the simulated effective trauma tier, ER load below 95%, and a trauma ICU bed for L1 cases. If none qualifies, it falls back to the closest tier match and then to the closest hospital. Secondary-transfer risk counts tier mismatches and serves as a proxy.
 
-This benchmark compares policies under assumed weights. Its results are simulations. See the [full evaluation](evaluation.md) for crash scenarios, sensitivity analysis, and stress cases.
+The earlier score-only policy matched the required trauma tier in **89.8%** of these same simulations. The L1 safeguard raised that to **99.6%** before the hard freshness gate. With both safeguards, the match rate was **96.8%**. In 11 of 500 runs, the recommendation was below tier and all matching facilities had unverified status. The full evaluation also measures how individual and combined weight changes affect the recommended hospital. [Benchmark and sensitivity analysis](evaluation.md)
+
+These figures describe simulated decisions under assumed weights. The pilot will measure outcomes using actual dispatch and hospital records.
 
 ## Run locally
 
@@ -94,7 +105,7 @@ Open `http://localhost:3000/demo`. The landing page and guided walkthrough work 
 ### Enable the server-backed workspaces
 
 1. Create a Supabase project and copy [`.env.example`](.env.example) to `.env.local`. Fill in the Supabase and demo account values. Keep the service-role key and demo passwords server-side.
-2. In the Supabase SQL Editor, run the files in [`supabase/migrations`](supabase/migrations) in numeric order from `001` through `006`.
+2. In the Supabase SQL Editor, apply [migrations `001` through `006`](supabase/migrations) in order. Existing installations that already ran `001` through `005` need [`006_dispatch_review.sql`](supabase/migrations/006_dispatch_review.sql) for the review queue and transactional handover.
 3. Seed the corridor hospitals and demo accounts, then start or restart the app.
 
 ```sh
@@ -103,9 +114,11 @@ npm run seed:demo
 npm run dev
 ```
 
-Open `/ops/login` and choose the Dispatch, Sparsh ER Desk, or Sparsh Hospital Admin demo account. The full workspaces use Supabase Auth and Realtime. Database row-level security limits ER and hospital-admin access to their facility. Public reports go through the app API.
+Open `/ops/login` and choose the Dispatch, Sparsh ER Desk, or Sparsh Hospital Admin demo account. The full workspaces use Supabase Auth and Realtime. Database row-level security limits ER and hospital-admin access to their facility. To try the review workflow, submit a fictional report at `/report`, select it in Dispatch, and choose **Confirm report and show routing**. The destination receives a mock handover only after you confirm dispatch.
 
 ### Verify the project
+
+The verification suite covers **55 tests**. [GitHub Actions](.github/workflows/verify.yml) runs dependency installation, tests, and the production build on pushes and pull requests using Node.js 22.
 
 ```sh
 npm test
@@ -139,18 +152,18 @@ Use a phone for the reporting task and a desktop browser for the dispatch and ER
 | Run the guided dispatch stage and explain the hospital choice. | Whether the participant can distinguish travel ETA, trauma capability, and the model’s ETDC estimate. |
 | Prepare the receiving ER for the simulated arrival. | Whether the participant finds the ETA, checks a readiness item, and acknowledges or completes the handover. |
 
-Ask a dispatcher or ER staff member to review the mock packet for missing information and unclear labels. Record observations with fictional data. See the [90-day pilot plan](pilot_plan.md) for hospital verification, clinical calibration, and shadow-mode measurement.
+Ask a dispatcher or ER staff member to review the mock packet for missing information and unclear labels. Record observations with fictional data. The [90-day pilot plan](pilot_plan.md#success-metrics) specifies how to measure secondary transfers, time to definitive care, ER handover delay, and dispatcher acceptance in shadow mode. Numeric targets are TBD with clinical partners.
 
 ## Project and credits
 
 - [Idea submission and background evidence](idea_document.md)
-- [Full simulation and test report](evaluation.md)
-- [Responsible design and dispatcher review](docs/responsible-design.md)
+- [Full simulation and test report](evaluation.md) · [Weight assumptions](docs/weights.md)
+- [Responsible design and dispatcher review](docs/responsible-design.md) · [Hospital status freshness](docs/data-freshness.md)
 - [Pitch deck script](pitch_deck_content.md)
 - [Judges’ FAQ](docs/faq-judges.md) · [Two-minute demo video script](docs/demo-video-script.md)
 - [Proposed integration](docs/integration-path.md) · [Corridor onboarding](docs/scalability.md)
 - Built with Next.js, React, TypeScript, Tailwind CSS, Supabase and Vitest. Maps use Leaflet and © OpenStreetMap contributors.
-- Google Gemini assisted the original development. Codex assisted the redesign and guided demo.
+- Google Gemini assisted the original development. Codex assisted the redesign, guided demo, and submission upgrades.
 - Team **asymptote** · **Chaitanya** led architecture and the core engines. **Aditya Thakur** worked on frontend UX, QA, multilingual reporting, corridor data, and the demo.
 
 The repository’s original code and documentation use the [MIT License](LICENSE).
