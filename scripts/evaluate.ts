@@ -1,5 +1,5 @@
 import { CRASH_PRESETS } from '../src/config/presets';
-import { ROUTING_CONFIG, scalePenaltyWeights } from '../src/config/routing';
+import { ROUTING_CONFIG, scalePenaltyWeights, tunablePenaltyWeights } from '../src/config/routing';
 import { findNearestCapableHospital, rankHospitalsForCrash } from '../src/lib/routingEngine';
 import { mergeWorstCaseTriage } from '../src/lib/duplicateMerge';
 import { createSeededRng } from '../src/lib/seededRng';
@@ -92,14 +92,18 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     'Closest capable and available': [] as HospitalRouteEvaluation[],
     'GoldenHour OS': [] as HospitalRouteEvaluation[],
   };
-  const lowerWeights = scalePenaltyWeights(ROUTING_CONFIG, 0.5);
-  const higherWeights = scalePenaltyWeights(ROUTING_CONFIG, 1.5);
+  const sensitivityFactors = [0.5, 0.75, 1.25, 1.5];
+  const sensitivity = ['All penalties', ...tunablePenaltyWeights(ROUTING_CONFIG)].map((label) => ({
+    label,
+    anyChanged: 0,
+    variants: sensitivityFactors.map((factor) => ({
+      config: scalePenaltyWeights(ROUTING_CONFIG, factor, label === 'All penalties' ? undefined : label),
+      changed: 0,
+    })),
+  }));
   const savedEtdcList: number[] = [];
   let noCapableHospital = 0;
   let noAvailableCapableHospital = 0;
-  let lowerWeightChanges = 0;
-  let higherWeightChanges = 0;
-  let anyWeightChanges = 0;
   let avoidedTransfers = 0;
   let stabilizeFirstCount = 0;
   let stalenessDiversionCount = 0;
@@ -188,14 +192,16 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     strategies['GoldenHour OS'].push(decision.recommendedHospital);
 
     const baselineCode = decision.recommendedHospital.hospital.code;
-    const lowerChanged = rankHospitalsForCrash({ ...scenario, config: lowerWeights })
-      .recommendedHospital.hospital.code !== baselineCode;
-    const higherChanged = rankHospitalsForCrash({ ...scenario, config: higherWeights })
-      .recommendedHospital.hospital.code !== baselineCode;
-
-    if (lowerChanged) lowerWeightChanges += 1;
-    if (higherChanged) higherWeightChanges += 1;
-    if (lowerChanged || higherChanged) anyWeightChanges += 1;
+    for (const row of sensitivity) {
+      let changedAtAnySetting = false;
+      for (const variant of row.variants) {
+        if (rankHospitalsForCrash({ ...scenario, config: variant.config }).recommendedHospital.hospital.code !== baselineCode) {
+          variant.changed += 1;
+          changedAtAnySetting = true;
+        }
+      }
+      if (changedAtAnySetting) row.anyChanged += 1;
+    }
 
     savedEtdcList.push(decision.etdcSavedMin);
     if (decision.avoidedTransfer) avoidedTransfers += 1;
@@ -250,9 +256,6 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   console.log(`| No capable hospital (closest-capable policy fell back to closest) | ${pct(noCapableHospital)} (${noCapableHospital}/${draws}) |`);
   console.log(`| L1 safeguard exceptions | ${pct(l1SafeguardOverrides)} (${l1SafeguardOverrides}/${draws}) |`);
   console.log(`| No available tier match (availability baseline used its fallback) | ${pct(noAvailableCapableHospital)} (${noAvailableCapableHospital}/${draws}) |`);
-  console.log(`| GoldenHour OS choice changed at −50% penalty weights | ${pct(lowerWeightChanges)} (${lowerWeightChanges}/${draws}) |`);
-  console.log(`| GoldenHour OS choice changed at +50% penalty weights | ${pct(higherWeightChanges)} (${higherWeightChanges}/${draws}) |`);
-  console.log(`| GoldenHour OS choice changed at either weight setting | ${pct(anyWeightChanges)} (${anyWeightChanges}/${draws}) |`);
   console.log(
     `| Secondary Transfers Avoided | ${pct(avoidedTransfers)} (${avoidedTransfers}/${draws}) |`
   );
@@ -268,6 +271,18 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   console.log(
     `| Saturated / Degraded All-L1 Edge Case Rate | ${pct(saturatedAllL1Count)} (${saturatedAllL1Count}/${draws}) |`
   );
+
+  console.log('\n### Penalty sensitivity across 500 simulated crashes');
+  console.log('');
+  console.log('Each cell shows the share and count of recommendations that changed hospital from the unperturbed policy. Each row scales only the named coefficient, except All penalties. Zero-valued coefficients, travel estimates and decision thresholds are fixed.');
+  console.log('');
+  console.log('| Penalty varied | −50% | −25% | +25% | +50% | Any setting |');
+  console.log('| :--- | ---: | ---: | ---: | ---: | ---: |');
+  for (const row of sensitivity) {
+    const cells = [...row.variants.map(({ changed }) => changed), row.anyChanged]
+      .map((count) => `${pct(count)} (${count}/${draws})`);
+    console.log(`| ${row.label} | ${cells.join(' | ')} |`);
+  }
 
   console.log('\n### Tier mismatches in the former score-only policy');
   console.log('');

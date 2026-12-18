@@ -76,6 +76,14 @@ export interface StalenessTier {
   status: FreshnessStatus;
 }
 
+export interface EtdcPenalties {
+  congestionPenaltyMinutes: readonly CongestionTier[];
+  capabilityMismatchPenaltyMin: Record<TraumaLevelNum, Record<TraumaLevelNum, number>>;
+  zeroIcuBedsPenaltyForL1Min: number;
+  stalenessPenaltyMinutes: readonly StalenessTier[];
+  pmRahatPenaltyMin: Record<PmRahatStatus, number>;
+}
+
 export interface RoutingConfig {
   fallback: {
     roadCircuityFactor: number;
@@ -83,11 +91,7 @@ export interface RoutingConfig {
     minTravelMinutes: number;
   };
   trafficMultipliers: Record<TrafficRegime, number>;
-  congestionPenaltyMinutes: readonly CongestionTier[];
-  capabilityMismatchPenaltyMin: Record<TraumaLevelNum, Record<TraumaLevelNum, number>>;
-  zeroIcuBedsPenaltyForL1Min: number;
-  stalenessPenaltyMinutes: readonly StalenessTier[];
-  pmRahatPenaltyMin: Record<PmRahatStatus, number>;
+  penalties: EtdcPenalties;
   precomputedZoneMatchRadiusKm: number;
   l1MaxOperationalPenaltyMinutes: number;
   stabilizeFirst: {

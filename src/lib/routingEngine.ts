@@ -113,7 +113,7 @@ export function computeStalenessPenalty(
   }
 
   const ageMinutes = Math.max(0, Math.round((nowMs - updatedMs) / 60_000));
-  for (const tier of config.stalenessPenaltyMinutes) {
+  for (const tier of config.penalties.stalenessPenaltyMinutes) {
     if (ageMinutes <= tier.maxAgeMinutes) {
       return {
         statusAgeMinutes: ageMinutes,
@@ -123,7 +123,7 @@ export function computeStalenessPenalty(
     }
   }
 
-  const last = config.stalenessPenaltyMinutes[config.stalenessPenaltyMinutes.length - 1];
+  const last = config.penalties.stalenessPenaltyMinutes[config.penalties.stalenessPenaltyMinutes.length - 1];
   return {
     statusAgeMinutes: ageMinutes,
     freshnessStatus: last.status,
@@ -133,12 +133,12 @@ export function computeStalenessPenalty(
 
 function getCongestionPenalty(loadPct: number, config: RoutingConfig): number {
   const clamped = Math.max(0, Math.min(100, loadPct));
-  for (const tier of config.congestionPenaltyMinutes) {
+  for (const tier of config.penalties.congestionPenaltyMinutes) {
     if (clamped <= tier.maxLoadPct) {
       return tier.penaltyMin;
     }
   }
-  return config.congestionPenaltyMinutes[config.congestionPenaltyMinutes.length - 1].penaltyMin;
+  return config.penalties.congestionPenaltyMinutes[config.penalties.congestionPenaltyMinutes.length - 1].penaltyMin;
 }
 
 function round1(value: number): number {
@@ -305,12 +305,12 @@ export function rankHospitalsForCrash(params: {
 
     const congestionPenaltyMin = getCongestionPenalty(hospital.sim_er_load_pct, config);
     const capabilityPenaltyMin =
-      config.capabilityMismatchPenaltyMin[triage.requiredTraumaLevel][effectiveTraumaLevel];
+      config.penalties.capabilityMismatchPenaltyMin[triage.requiredTraumaLevel][effectiveTraumaLevel];
     const zeroIcuPenaltyMin =
       triage.requiredTraumaLevel === 1 && hospital.sim_icu_beds_available <= 0
-        ? config.zeroIcuBedsPenaltyForL1Min
+        ? config.penalties.zeroIcuBedsPenaltyForL1Min
         : 0;
-    const pmRahatPenaltyMin = config.pmRahatPenaltyMin[hospital.sim_pm_rahat_status];
+    const pmRahatPenaltyMin = config.penalties.pmRahatPenaltyMin[hospital.sim_pm_rahat_status];
 
     const etdcMin = round1(
       travelEtaMin +

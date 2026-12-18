@@ -6,7 +6,7 @@
 
 ## 1. Automated Unit Test Verification (`npm test`)
 
-Vitest covers **45 tests** in five suites.
+Vitest covers **46 tests** in five suites.
 
 | Test File / Suite | Tests | Verified Behaviors |
 | :--- | :---: | :--- |
@@ -14,7 +14,7 @@ Vitest covers **45 tests** in five suites.
 | `tests/coreEngine.test.ts` — Routing Engine | **6** | Avalahalli L1 bypass past L3 clinic (avoided transfer), Avalahalli L3 kept local (zero false bypass), deterministic tie-breaking, all-hospitals-full overload warning, missing-L1 graceful fallback, Haversine fallback outside precomputed zones. |
 | `tests/coreEngine.test.ts` — SMS & Offline Queue | **2** | Single-segment `<=160`-char GSM-7 SMS round-trip encode/decode + malformed rejection; offline queue idempotency & retry handling. |
 | `tests/stage2.test.ts` — Duplicate Merge, Escalation, SMS Ingest & Rate Limit | **9** | Merge within `<=300 m` & `<=10 min`; non-merge at `>300 m`, `>10 min`, or closed (`handed_over`) incidents; worst-case escalation (`L3 -> L1` and additive `L2 + L2 -> L1`); non-downgrade guarantee (`L1` never downgraded by milder caller); rural 2G SMS decode -> `HAVERSINE_FALLBACK` routing; sliding-window per-IP rate limiter & window reset. |
-| `tests/stage3.test.ts` — Staleness, Asset Downgrades, Stabilize-First, Countdown & PRNG | **11** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m CRITICAL_STALE`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) & 24x7 OT OFF (`L2 -> L3`) downgrades; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights; ER countdown anchor stability (`dispatched_at` ignoring `updated_at`); Two-Stage Stabilize-First advisory trigger & non-trigger guards; deterministic seeded PRNG (`seed=2027`). |
+| `tests/stage3.test.ts` — Staleness, Asset Downgrades, Stabilize-First, Countdown & PRNG | **12** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m CRITICAL_STALE`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) & 24x7 OT OFF (`L2 -> L3`) downgrades; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights; ER countdown anchor stability (`dispatched_at` ignoring `updated_at`); Two-Stage Stabilize-First advisory trigger & non-trigger guards; deterministic seeded PRNG (`seed=2027`). |
 | `tests/demoBenchmark.test.ts` — Guided Demo and Baseline Comparison | **3** | A single incident ID and an anchored ETA reach the mock ER packet. The closest-capable policy uses road distance and identifies when no tier match exists. |
 | `tests/routingSafeguards.test.ts` — L1 Safeguard | **3** | Inclusive operational penalty limit, warning on a threshold exception, and missing-tier fallback. |
 
@@ -47,7 +47,28 @@ Vitest covers **45 tests** in five suites.
 
 ---
 
-## 3. Sensitivity Test — Penalty Weights Varied ±50% (SIMULATION RESULTS)
+## 3. Penalty sensitivity
+
+The [weights and evidence gaps](docs/weights.md) need clinical calibration. Recommendation changes under plausible parameter variation show which assumptions to test with partner data during shadow mode.
+
+Each cell shows the share and count of recommendations that changed hospital from the unperturbed policy. Each row scales only the named coefficient, except All penalties. Zero-valued coefficients, travel estimates and decision thresholds are fixed.
+
+| Penalty varied | −50% | −25% | +25% | +50% | Any setting |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| All penalties | 13.6% (68/500) | 7.0% (35/500) | 6.4% (32/500) | 10.0% (50/500) | 23.6% (118/500) |
+| L1 case to L2 facility | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) |
+| L1 case to L3 facility | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) |
+| L2 case to L3 facility | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) |
+| PM-RAHAT LITE | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) |
+| PM-RAHAT NON_DESIGNATED | 0.2% (1/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.2% (1/500) |
+| ER load band through 79% | 6.2% (31/500) | 3.0% (15/500) | 2.0% (10/500) | 4.0% (20/500) | 10.2% (51/500) |
+| ER load band through 94% | 1.4% (7/500) | 0.2% (1/500) | 0.0% (0/500) | 0.8% (4/500) | 2.2% (11/500) |
+| ER load band through 100% | 1.4% (7/500) | 0.2% (1/500) | 0.4% (2/500) | 0.4% (2/500) | 1.8% (9/500) |
+| L1 without a trauma ICU bed | 0.2% (1/500) | 0.0% (0/500) | 0.0% (0/500) | 0.0% (0/500) | 0.2% (1/500) |
+| Hospital status STALE | 5.2% (26/500) | 3.2% (16/500) | 3.4% (17/500) | 7.2% (36/500) | 12.4% (62/500) |
+| Hospital status CRITICAL_STALE | 11.4% (57/500) | 6.6% (33/500) | 4.0% (20/500) | 6.8% (34/500) | 18.2% (91/500) |
+
+### Six fixed presets
 
 | Scenario | -50% Penalties Rec (ETDC Saved) | Baseline Rec (ETDC Saved) | +50% Penalties Rec (ETDC Saved) | Decision Stable? |
 | :--- | :--- | :--- | :--- | :---: |
@@ -95,9 +116,6 @@ The availability baseline requires a matching effective tier, ER load below 95%,
 | No capable hospital (closest-capable policy fell back to closest) | 0.2% (1/500) |
 | L1 safeguard exceptions | 0.2% (1/500) |
 | No available tier match (availability baseline used its fallback) | 0.4% (2/500) |
-| GoldenHour OS choice changed at −50% penalty weights | 13.6% (68/500) |
-| GoldenHour OS choice changed at +50% penalty weights | 10.0% (50/500) |
-| GoldenHour OS choice changed at either weight setting | 23.6% (118/500) |
 | Secondary Transfers Avoided | 63.6% (318/500) |
 | Simulated ETDC Saved (Mean / P50 / P90) | 18.66 min / 13.2 min / 52 min |
 | Stabilize-First Advisory Trigger Rate | 2.8% (14/500) |
@@ -108,7 +126,7 @@ The availability baseline requires a matching effective tier, ER load below 95%,
 
 ## 6. Honest Methodological Notes
 
-1. **L1 safeguard.** When the lowest model score belongs to a lower tier, prioritize the lowest-score L1 match within the configurable operational penalty limit. The limit defaults to **45 model minutes**, taken from the existing prototype L1-to-L3 mismatch penalty as an engineering starting point. It is compared against the sum of ER congestion, zero-ICU and age penalties. Travel, the trauma mismatch penalty, and the scheme tie-breaker are excluded from that comparison. If every L1 match exceeds the limit and a lower-tier option leads on score, dispatch sees an explicit exception warning. This setting needs pilot calibration (`TODO(source)` in the weights documentation).
+1. **L1 safeguard.** When the lowest model score belongs to a lower tier, prioritize the lowest-score L1 match within the configurable operational penalty limit. The limit defaults to **45 model minutes**, taken from the existing prototype L1-to-L3 mismatch penalty as an engineering starting point. It is compared against the sum of ER congestion, zero-ICU and age penalties. Travel, the trauma mismatch penalty, and the scheme tie-breaker are excluded from that comparison. If every L1 match exceeds the limit and a lower-tier option leads on score, dispatch sees an explicit exception warning. This setting needs pilot calibration (see [weights](docs/weights.md)).
 2. **Scenarios 1 and 6 show `0.0 min` improvement by design:**
    * **Scenario 1 (NH-44 Hebbal, L2):** Nearest `Manipal Hospital Hebbal` and `Aster CMI Hospital` are both L1-capable PM-RAHAT Designated hospitals tied at `10.7m` ETDC; at `+50%` weights, congestion penalty pushes the choice to less-loaded `Ramaiah Memorial Hospital` (`12.4m`).
    * **Scenario 6 (Avalahalli, L3 minor fall):** Intentionally routes to nearest local L3 `PM-RAHAT Lite` clinic (`Navachethana Hospital`, `8.5m`, `0.0m` bypass) so minor injuries do not crowd tertiary trauma centers.

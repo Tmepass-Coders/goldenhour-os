@@ -1,4 +1,4 @@
-import type { RoutingConfig } from '../types';
+import type { EtdcPenalties, RoutingConfig } from '../types';
 
 /**
  * Routing & ETDC (Effective Time to Definitive Care) configuration.
@@ -33,57 +33,43 @@ export const ROUTING_CONFIG: RoutingConfig = {
     PEAK_CONGESTION: 1.55,
   },
 
-  // ASSUMPTION (not clinically validated): Piecewise minutes added for SIMULATED ER load %
-  // to approximate ER offload/boarding bottlenecks and trigger diversion near capacity.
-  congestionPenaltyMinutes: [
-    { maxLoadPct: 59, penaltyMin: 0 },   // ASSUMPTION: Normal load -> no penalty
-    { maxLoadPct: 79, penaltyMin: 6 },   // ASSUMPTION: Busy ER -> +6 min penalty
-    { maxLoadPct: 94, penaltyMin: 16 },  // ASSUMPTION: Crowded ER -> +16 min penalty
-    { maxLoadPct: 100, penaltyMin: 35 }, // ASSUMPTION: Saturated/full ER -> +35 min diversion penalty
-  ],
-
-  // ASSUMPTION (not clinically validated): Penalty (minutes) when hospital effective trauma tier
-  // is weaker than required triage level (1 = highest capability, 3 = basic stabilization).
-  capabilityMismatchPenaltyMin: {
-    1: {
-      1: 0,  // ASSUMPTION: L1 patient at effective L1 hospital -> match
-      2: 24, // ASSUMPTION: L1 patient at effective L2 hospital -> moderate transfer risk penalty
-      3: 45, // ASSUMPTION: L1 patient at effective L3 clinic -> severe secondary-transfer penalty
+  // Every additive ETDC weight is expressed in model minutes pending pilot calibration.
+  penalties: {
+    congestionPenaltyMinutes: [
+      { maxLoadPct: 59, penaltyMin: 0 }, // Normal simulated ER load, model min.
+      { maxLoadPct: 79, penaltyMin: 6 }, // Busy simulated ER load, model min.
+      { maxLoadPct: 94, penaltyMin: 16 }, // Crowded simulated ER load, model min.
+      { maxLoadPct: 100, penaltyMin: 35 }, // Saturated simulated ER load, model min.
+    ],
+    capabilityMismatchPenaltyMin: {
+      1: {
+        1: 0, // L1 case and L1 facility, model min.
+        2: 24, // L1 case and L2 facility, model min.
+        3: 45, // L1 case and L3 facility, model min.
+      },
+      2: {
+        1: 0, // L2 case and L1 facility, model min.
+        2: 0, // L2 case and L2 facility, model min.
+        3: 20, // L2 case and L3 facility, model min.
+      },
+      3: {
+        1: 0, // L3 case and L1 facility, model min.
+        2: 0, // L3 case and L2 facility, model min.
+        3: 0, // L3 case and L3 facility, model min.
+      },
     },
-    2: {
-      1: 0,  // ASSUMPTION: L2 patient at effective L1 hospital -> match
-      2: 0,  // ASSUMPTION: L2 patient at effective L2 hospital -> match
-      3: 20, // ASSUMPTION: L2 patient at effective L3 clinic -> likely referral penalty
+    // Model minutes applied when an L1 case has no simulated trauma ICU bed.
+    zeroIcuBedsPenaltyForL1Min: 18,
+    stalenessPenaltyMinutes: [
+      { maxAgeMinutes: 120, penaltyMin: 0, status: 'FRESH' }, // Status up to two hours old, model min.
+      { maxAgeMinutes: 240, penaltyMin: 6, status: 'STALE' }, // Status over two and up to four hours old, model min.
+      { maxAgeMinutes: Infinity, penaltyMin: 15, status: 'CRITICAL_STALE' }, // Status over four hours old, model min.
+    ],
+    pmRahatPenaltyMin: {
+      DESIGNATED: 0, // Simulated designated status, model min.
+      LITE: 0.5, // Simulated stabilization-only scheme status, model min.
+      NON_DESIGNATED: 2, // Simulated non-designated status, model min.
     },
-    3: {
-      1: 0,  // ASSUMPTION: L3 patient at L1 hospital -> capable
-      2: 0,  // ASSUMPTION: L3 patient at L2 hospital -> capable
-      3: 0,  // ASSUMPTION: L3 patient at L3 clinic -> capable (avoids unnecessary bypass)
-    },
-  },
-
-  // ASSUMPTION (not clinically validated): Extra surcharge (minutes) for L1 trauma when
-  // SIMULATED ICU beds available === 0.
-  zeroIcuBedsPenaltyForL1Min: 18,
-
-  // ASSUMPTION (not clinically validated): Data-freshness (staleness) penalty based on
-  // minutes elapsed since the hospital last confirmed its status in /ops/hospital.
-  // Prevents blindly trusting outdated ER load / asset telemetry.
-  stalenessPenaltyMinutes: [
-    { maxAgeMinutes: 120, penaltyMin: 0, status: 'FRESH' },           // ASSUMPTION: <= 2h -> fresh
-    { maxAgeMinutes: 240, penaltyMin: 6, status: 'STALE' },           // ASSUMPTION: 2-4h -> mild penalty
-    { maxAgeMinutes: Infinity, penaltyMin: 15, status: 'CRITICAL_STALE' }, // ASSUMPTION: > 4h -> strong penalty + "Call ER to verify"
-  ],
-
-  // ASSUMPTION (not clinically validated): Sub-minute tie-breaker for PM-RAHAT Lite vs
-  // Designated so cashless L3 Lite clinics are not bypassed for minor injuries when closer,
-  // plus a modest +2 min penalty for Non-Designated (out-of-pocket) facilities.
-  // PM-RAHAT scheme reference: PIB MoRTH (Aug 12, 2026)
-  // https://www.pib.gov.in/PressReleasePage.aspx?PRID=2298285&reg=48&lang=2
-  pmRahatPenaltyMin: {
-    DESIGNATED: 0,     // ASSUMPTION: Full PM-RAHAT designated facility -> 0 min tie-breaker
-    LITE: 0.5,         // ASSUMPTION: PM-RAHAT Lite (cashless stabilization) -> +0.5 min tie-breaker only
-    NON_DESIGNATED: 2, // ASSUMPTION: Non-designated (non-cashless) facility -> +2.0 min tie-breaker
   },
 
   // ASSUMPTION (not clinically validated): Max distance (km) from a precomputed corridor anchor
@@ -104,46 +90,54 @@ export const ROUTING_CONFIG: RoutingConfig = {
   },
 };
 
-/**
- * Helper to create a scaled copy of ROUTING_CONFIG for sensitivity analysis (+/- 50%).
- */
-export function scalePenaltyWeights(
-  base: RoutingConfig,
-  factor: number
-): RoutingConfig {
+const TRAUMA_LEVELS = [1, 2, 3] as const;
+const SCHEME_STATUSES = ['DESIGNATED', 'LITE', 'NON_DESIGNATED'] as const;
+
+function mapPenaltyWeights(
+  penalties: EtdcPenalties,
+  map: (minutes: number, label: string) => number,
+): EtdcPenalties {
+  const capability = penalties.capabilityMismatchPenaltyMin;
+  const mappedCapability = { 1: { ...capability[1] }, 2: { ...capability[2] }, 3: { ...capability[3] } };
+  for (const required of TRAUMA_LEVELS) {
+    for (const effective of TRAUMA_LEVELS) {
+      mappedCapability[required][effective] = map(capability[required][effective], `L${required} case to L${effective} facility`);
+    }
+  }
+  const scheme = { ...penalties.pmRahatPenaltyMin };
+  for (const status of SCHEME_STATUSES) {
+    scheme[status] = map(scheme[status], `PM-RAHAT ${status}`);
+  }
+
+  return {
+    congestionPenaltyMinutes: penalties.congestionPenaltyMinutes.map((tier) => ({
+      ...tier,
+      penaltyMin: map(tier.penaltyMin, `ER load band through ${tier.maxLoadPct}%`),
+    })),
+    capabilityMismatchPenaltyMin: mappedCapability,
+    zeroIcuBedsPenaltyForL1Min: map(penalties.zeroIcuBedsPenaltyForL1Min, 'L1 without a trauma ICU bed'),
+    stalenessPenaltyMinutes: penalties.stalenessPenaltyMinutes.map((tier) => ({
+      ...tier,
+      penaltyMin: map(tier.penaltyMin, `Hospital status ${tier.status}`),
+    })),
+    pmRahatPenaltyMin: scheme,
+  };
+}
+
+export function tunablePenaltyWeights(config: RoutingConfig): string[] {
+  const labels: string[] = [];
+  mapPenaltyWeights(config.penalties, (minutes, label) => {
+    if (minutes !== 0) labels.push(label);
+    return minutes;
+  });
+  return labels;
+}
+
+export function scalePenaltyWeights(base: RoutingConfig, factor: number, onlyWeight?: string): RoutingConfig {
   return {
     ...base,
-    congestionPenaltyMinutes: base.congestionPenaltyMinutes.map((tier) => ({
-      maxLoadPct: tier.maxLoadPct,
-      penaltyMin: Number((tier.penaltyMin * factor).toFixed(2)),
-    })),
-    capabilityMismatchPenaltyMin: {
-      1: {
-        1: Number((base.capabilityMismatchPenaltyMin[1][1] * factor).toFixed(2)),
-        2: Number((base.capabilityMismatchPenaltyMin[1][2] * factor).toFixed(2)),
-        3: Number((base.capabilityMismatchPenaltyMin[1][3] * factor).toFixed(2)),
-      },
-      2: {
-        1: Number((base.capabilityMismatchPenaltyMin[2][1] * factor).toFixed(2)),
-        2: Number((base.capabilityMismatchPenaltyMin[2][2] * factor).toFixed(2)),
-        3: Number((base.capabilityMismatchPenaltyMin[2][3] * factor).toFixed(2)),
-      },
-      3: {
-        1: Number((base.capabilityMismatchPenaltyMin[3][1] * factor).toFixed(2)),
-        2: Number((base.capabilityMismatchPenaltyMin[3][2] * factor).toFixed(2)),
-        3: Number((base.capabilityMismatchPenaltyMin[3][3] * factor).toFixed(2)),
-      },
-    },
-    zeroIcuBedsPenaltyForL1Min: Number((base.zeroIcuBedsPenaltyForL1Min * factor).toFixed(2)),
-    stalenessPenaltyMinutes: base.stalenessPenaltyMinutes.map((tier) => ({
-      maxAgeMinutes: tier.maxAgeMinutes,
-      penaltyMin: Number((tier.penaltyMin * factor).toFixed(2)),
-      status: tier.status,
-    })),
-    pmRahatPenaltyMin: {
-      DESIGNATED: Number((base.pmRahatPenaltyMin.DESIGNATED * factor).toFixed(2)),
-      LITE: Number((base.pmRahatPenaltyMin.LITE * factor).toFixed(2)),
-      NON_DESIGNATED: Number((base.pmRahatPenaltyMin.NON_DESIGNATED * factor).toFixed(2)),
-    },
+    penalties: mapPenaltyWeights(base.penalties, (minutes, label) =>
+      onlyWeight && label !== onlyWeight ? minutes : Number((minutes * factor).toFixed(2))
+    ),
   };
 }

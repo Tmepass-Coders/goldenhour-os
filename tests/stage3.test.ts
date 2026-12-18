@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROUTING_CONFIG, scalePenaltyWeights } from '../src/config/routing';
+import { ROUTING_CONFIG, scalePenaltyWeights, tunablePenaltyWeights } from '../src/config/routing';
 import {
   computeEffectiveTraumaLevel,
   computeStalenessPenalty,
@@ -147,12 +147,28 @@ describe('Stage 3 — Data Freshness (Staleness), Capability Asset Downgrade & E
     expect(decision.recommendationSummary).toContain('42.5 simulated ETDC min');
   });
 
+  it('scales one nonzero penalty without changing other weights or policy limits', () => {
+    const label = 'L1 case to L2 facility';
+    expect(tunablePenaltyWeights(ROUTING_CONFIG)).toHaveLength(11);
+    const varied = scalePenaltyWeights(ROUTING_CONFIG, 1.25, label);
+    expect(varied).toEqual({
+      ...ROUTING_CONFIG,
+      penalties: {
+        ...ROUTING_CONFIG.penalties,
+        capabilityMismatchPenaltyMin: {
+          ...ROUTING_CONFIG.penalties.capabilityMismatchPenaltyMin,
+          1: { ...ROUTING_CONFIG.penalties.capabilityMismatchPenaltyMin[1], 2: 30 },
+        },
+      },
+    });
+  });
+
   it('34. scales stalenessPenaltyMinutes proportionally in scalePenaltyWeights (+/- 50%)', () => {
     const half = scalePenaltyWeights(ROUTING_CONFIG, 0.5);
     const high = scalePenaltyWeights(ROUTING_CONFIG, 1.5);
 
-    expect(half.stalenessPenaltyMinutes.map((t) => t.penaltyMin)).toEqual([0, 3, 7.5]);
-    expect(high.stalenessPenaltyMinutes.map((t) => t.penaltyMin)).toEqual([0, 9, 22.5]);
+    expect(half.penalties.stalenessPenaltyMinutes.map((t) => t.penaltyMin)).toEqual([0, 3, 7.5]);
+    expect(high.penalties.stalenessPenaltyMinutes.map((t) => t.penaltyMin)).toEqual([0, 9, 22.5]);
   });
 
   it('35. anchors ER handover countdown to dispatched_at and ignores updated_at mutations', () => {
