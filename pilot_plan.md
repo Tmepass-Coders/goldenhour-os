@@ -30,6 +30,21 @@
 
 ---
 
+## Success metrics
+
+Set thresholds with partners before reviewing the shadow-mode results. Record one de-identified row per eligible incident and link 108 dispatch events to the first hospital and any transfer. Report the denominator, missing timestamps, and the number of cases without an eligible recommendation.
+
+| Metric | Shadow-mode measurement | Target |
+| --- | --- | --- |
+| Secondary-transfer rate | Share of eligible L1/L2 crash patients transferred to a second hospital within six hours of first arrival. Use linked receiving-facility and transfer logs. Compare cases where the shadow recommendation agrees with actual routing against cases where it differs, with severity and corridor segment reported. | target: TBD with clinical partners |
+| Time to definitive care | Median elapsed minutes from the first logged dispatch alert to arrival at the first facility later confirmed by the clinical review to have been equipped for the case. Use actual arrival timestamps. Report simulated travel and score estimates separately. | target: TBD with clinical partners |
+| ER handover delay | Median elapsed minutes from ambulance bay arrival to documented receipt of clinical handover by ER staff. Use paired timestamps from dispatch and the receiving ER. | target: TBD with clinical partners |
+| Dispatcher recommendation acceptance | Share of reviewed shadow recommendations that the dispatcher records as “would accept.” Capture reasons for a different choice and count cases with no usable recommendation separately. Dispatchers record this assessment after the actual destination has been logged. | target: TBD with clinical partners |
+
+Shadow mode measures existing outcomes and recommendations under observation. A later authorized pilot would be required to estimate the effect of using GoldenHour OS on transfers or time to care.
+
+---
+
 ## 3. Rough Pilot Cost Estimate (Engineering Budget — Not a Vendor Quote)
 
 Because GoldenHour OS is **100% software-only** (PWA on existing EMT Android phones and ER desktop browsers), there is **zero hardware BOM**.
@@ -47,12 +62,12 @@ Because GoldenHour OS is **100% software-only** (PWA on existing EMT Android pho
 
 ## 4. Data Hospitals Must Update (Minimal Burden Protocol)
 
-To avoid stale-data failures without overburdening ER staff, participating hospitals update only **four operational fields** via a 30-second mobile/desktop panel at every 8-hour shift handover (plus immediate tap when an emergency diverts capacity):
+To avoid stale-data failures without overburdening ER staff, participating hospitals update only **four status groups** in the mobile or desktop panel. Partners will agree a confirmation cadence during shadow mode, and staff should record material capacity changes:
 
 1. **ER Load Band:** `Normal (<60%)`, `Busy (60–79%)`, `Crowded (80–94%)`, or `Divert / Full (95–100%)`.
 2. **Available Trauma ICU / Ventilator Beds:** Integer count (`0`, `1`, `2+`).
-3. **Critical Asset Status (3 Toggles):** `CT Scan Operational`, `Neurosurgery On-Call`, `Blood Bank Stock Ready`.
-4. **Auto-Expiry Watchdog:** Any hospital status older than **4 hours** without a heartbeat confirmation is automatically flagged `STALE` in the 108 Dispatch Console so dispatchers verify by phone before routing.
+3. **Critical Asset Status:** CT, neurosurgery, blood bank and operating theatre availability.
+4. **Status age:** The prototype marks status stale after 120 minutes and unverified after 240 minutes. Dispatch sees the age and a phone-confirmation advisory. The [freshness rules](docs/data-freshness.md) need field validation.
 
 *(Static fields—hospital coordinates, verified trauma tier, and official PM-RAHAT Designated/Lite status—are updated only by the District Health Office, not individual shift staff.)*
 
