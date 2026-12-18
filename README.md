@@ -70,7 +70,7 @@ The benchmark runs the same **500 seeded Bengaluru corridor crashes** through fo
 
 ```mermaid
 xychart-beta
-    title "Mean modeled time to definitive care across 500 simulated crashes"
+    title "Mean ETDC model score under assumed weights"
     x-axis ["Closest", "Closest capable", "Capable + available", "GoldenHour OS"]
     y-axis "Model ETDC (minutes)" 0 --> 60
     bar [50.12, 36.88, 33.62, 32.54]
@@ -121,6 +121,14 @@ npm run build
 | Database policies and seeding | [`supabase`](supabase) |
 | Reproducible comparisons | [`scripts/evaluate.ts`](scripts/evaluate.ts) · [`tests`](tests) |
 
+## Known limitations
+
+- **Simulated hospital data.** Capability, bed counts, ER load, and scheme designations are fixtures. Hospital coordinates are approximate.
+- **Assumed weights.** Triage and dispatch rules need calibration with clinical and dispatch partners.
+- **One corridor.** The route-time table covers the Bengaluru prototype corridor. Uncovered routes use an approximate distance-based fallback.
+- **Prototype integration.** Dispatch and ER actions produce mock handovers. The app has no live 108 or hospital system integration. In a real emergency, call 108.
+- **Model results only.** Simulations compare policies under stated assumptions. Real transfer rates, time to definitive care, handover delays, and mortality effects still require field evaluation.
+
 ## Usability review and pilot
 
 Use a phone for the reporting task and a desktop browser for the dispatch and ER tasks. Give participants a fictional scenario and ask them to work aloud.
@@ -139,6 +147,8 @@ Ask a dispatcher or ER staff member to review the mock packet for missing inform
 - [Full simulation and test report](evaluation.md)
 - [Responsible design and dispatcher review](docs/responsible-design.md)
 - [Pitch deck script](pitch_deck_content.md)
+- [Judges’ FAQ](docs/faq-judges.md) · [Two-minute demo video script](docs/demo-video-script.md)
+- [Proposed integration](docs/integration-path.md) · [Corridor onboarding](docs/scalability.md)
 - Built with Next.js, React, TypeScript, Tailwind CSS, Supabase and Vitest. Maps use Leaflet and © OpenStreetMap contributors.
 - Google Gemini assisted the original development. Codex assisted the redesign and guided demo.
 - Team **asymptote** · **Chaitanya** led architecture and the core engines. **Aditya Thakur** worked on frontend UX, QA, multilingual reporting, corridor data, and the demo.
