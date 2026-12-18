@@ -80,17 +80,19 @@ Evaluated on the Avalahalli L1 head-injury crash (`13.1365, 77.5646`, `FREE_FLOW
 
 Deterministic mulberry32 PRNG (`seed=2027`, `src/lib/seededRng.ts`) sampling 500 crashes across the Bengaluru North/NW bounding box (`lat 13.02..13.27`, `lng 77.49..77.71`) with randomized triage severity, traffic regime, ER surge spikes, random critical asset outages, and random hospital telemetry staleness (`0..6h`), using assumed penalty weights and SIMULATED hospital states:
 
-| Routing strategy | Capability match | Mean travel ETA | Mean model ETDC | Median model ETDC | ER load ≥95% |
+| Routing strategy | Trauma-tier match | ER load ≥95% | Mean travel ETA | Secondary-transfer risk | Mean model score under assumed weights (ETDC) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Closest by road distance | 36.0% (180/500) | 15.48 min | 50.12 min | 47.60 min | 10.8% (54/500) |
-| Closest capable by road distance | 99.8% (499/500) | 22.35 min | 36.88 min | 33.00 min | 11.6% (58/500) |
-| GoldenHour OS | 89.8% (449/500) | 21.37 min | 29.82 min | 28.70 min | 0.4% (2/500) |
+| Closest by road distance | 36.0% (180/500) | 10.8% (54/500) | 15.48 min | 64.0% (320/500) | 50.12 min |
+| Closest capable by road distance | 99.8% (499/500) | 11.6% (58/500) | 22.35 min | 0.2% (1/500) | 36.88 min |
+| Closest capable and available | 99.8% (499/500) | 0.2% (1/500) | 23.37 min | 0.2% (1/500) | 33.62 min |
+| GoldenHour OS | 89.8% (449/500) | 0.4% (2/500) | 21.37 min | 10.2% (51/500) | 29.82 min |
 
-The closest-capable policy selects by effective trauma tier and road distance, with a closest-hospital fallback when no capable facility exists. All policies are scored with the same ETDC model, which GoldenHour OS optimizes directly.
+The availability baseline requires a matching effective tier, ER load below 95%, and an available trauma ICU bed for L1. Its fallback is closest capable, then closest if no tier matches. Secondary-transfer risk counts effective-tier mismatches. The benchmark compares policies under assumed weights and provides simulation evidence only.
 
 | Benchmark metric | Simulated result |
 | :--- | ---: |
 | No capable hospital (closest-capable policy fell back to closest) | 0.2% (1/500) |
+| No available tier match (availability baseline used its fallback) | 0.4% (2/500) |
 | GoldenHour OS choice changed at −50% penalty weights | 22.0% (110/500) |
 | GoldenHour OS choice changed at +50% penalty weights | 13.0% (65/500) |
 | GoldenHour OS choice changed at either weight setting | 33.8% (169/500) |
@@ -99,8 +101,6 @@ The closest-capable policy selects by effective trauma tier and road distance, w
 | Stabilize-First Advisory Trigger Rate | 1.0% (5/500) |
 | Staleness Diversion Rate (vs Fresh Baseline) | 25.8% (129/500) |
 | Saturated / Degraded All-L1 Edge Case Rate | 0.4% (2/500) |
-
-Closest-capable matched the required effective trauma tier in 499 runs. GoldenHour OS matched in 449, which means it chose a lower-tier facility in 50 runs where a matching facility existed. It selected fewer overloaded ERs and achieved the lowest mean ETDC under the assumed model. The transfer-avoidance row counts cases where GoldenHour OS matched the trauma tier and the closest hospital did not. It is a capability-based proxy for avoiding a transfer.
 
 ---
 

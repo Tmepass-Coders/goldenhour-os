@@ -68,6 +68,9 @@ function percentile(nums: number[], p: number): number {
   return Number(sorted[idx].toFixed(2));
 }
 
+// Independent policy gate. This uses simulated readiness, never ETDC.
+const BASELINE_MAX_ER_LOAD_PCT = 95;
+
 function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   const rng = createSeededRng(seed);
   const nowMs = Date.parse('2026-12-12T20:00:00.000Z');
@@ -86,12 +89,14 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   const strategies = {
     'Closest by road distance': [] as HospitalRouteEvaluation[],
     'Closest capable by road distance': [] as HospitalRouteEvaluation[],
+    'Closest capable and available': [] as HospitalRouteEvaluation[],
     'GoldenHour OS': [] as HospitalRouteEvaluation[],
   };
   const lowerWeights = scalePenaltyWeights(ROUTING_CONFIG, 0.5);
   const higherWeights = scalePenaltyWeights(ROUTING_CONFIG, 1.5);
   const savedEtdcList: number[] = [];
   let noCapableHospital = 0;
+  let noAvailableCapableHospital = 0;
   let lowerWeightChanges = 0;
   let higherWeightChanges = 0;
   let anyWeightChanges = 0;
@@ -145,10 +150,17 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     const scenario = { crashLat, crashLng, trafficRegime, triageInput, hospitals: perturbedHospitals, nowMs };
     const decision = rankHospitalsForCrash(scenario);
     const nearestCapable = findNearestCapableHospital(decision.rankedHospitals);
+    const needsTraumaIcu = decision.triage.requiredTraumaLevel === 1;
+    const nearestAvailable = findNearestCapableHospital(decision.rankedHospitals.filter(({ hospital }) =>
+      hospital.sim_er_load_pct < BASELINE_MAX_ER_LOAD_PCT &&
+      (!needsTraumaIcu || hospital.sim_icu_beds_available > 0)
+    ));
     if (!nearestCapable) noCapableHospital += 1;
+    if (!nearestAvailable) noAvailableCapableHospital += 1;
 
     strategies['Closest by road distance'].push(decision.nearestHospital);
     strategies['Closest capable by road distance'].push(nearestCapable ?? decision.nearestHospital);
+    strategies['Closest capable and available'].push(nearestAvailable ?? nearestCapable ?? decision.nearestHospital);
     strategies['GoldenHour OS'].push(decision.recommendedHospital);
 
     const baselineCode = decision.recommendedHospital.hospital.code;
@@ -195,22 +207,24 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     `### 500-Crash Seeded Monte Carlo Corridor Benchmark — SIMULATION RESULTS (seed=${seed}, assumed weights, SIMULATED hospital states)`
   );
   console.log('');
-  console.log('| Routing strategy | Capability match | Mean travel ETA | Mean model ETDC | Median model ETDC | ER load ≥95% |');
+  console.log('| Routing strategy | Trauma-tier match | ER load ≥95% | Mean travel ETA | Secondary-transfer risk | Mean model score under assumed weights (ETDC) |');
   console.log('| :--- | ---: | ---: | ---: | ---: | ---: |');
   for (const [name, choices] of Object.entries(strategies)) {
     const matches = choices.filter((choice) => choice.capabilityMatch).length;
-    const overloaded = choices.filter((choice) => choice.isOverloaded).length;
+    const overloaded = choices.filter((choice) => choice.hospital.sim_er_load_pct >= BASELINE_MAX_ER_LOAD_PCT).length;
+    const transferRisk = choices.length - matches;
     const etdc = choices.map((choice) => choice.etdcMin);
     console.log(
-      `| ${name} | ${pct(matches)} (${matches}/${draws}) | ${mean(choices.map((choice) => choice.travelEtaMin)).toFixed(2)} min | ${mean(etdc).toFixed(2)} min | ${median(etdc).toFixed(2)} min | ${pct(overloaded)} (${overloaded}/${draws}) |`
+      `| ${name} | ${pct(matches)} (${matches}/${draws}) | ${pct(overloaded)} (${overloaded}/${draws}) | ${mean(choices.map((choice) => choice.travelEtaMin)).toFixed(2)} min | ${pct(transferRisk)} (${transferRisk}/${draws}) | ${mean(etdc).toFixed(2)} min |`
     );
   }
   console.log('');
-  console.log('The closest-capable policy selects by effective trauma tier and road distance, with a closest-hospital fallback when no capable facility exists. All policies are scored with the same ETDC model, which GoldenHour OS optimizes directly.');
+  console.log('The availability baseline requires a matching effective tier, ER load below 95%, and an available trauma ICU bed for L1. Its fallback is closest capable, then closest if no tier matches. Secondary-transfer risk counts effective-tier mismatches. The benchmark compares policies under assumed weights and provides simulation evidence only.');
   console.log('');
   console.log('| Benchmark metric | Simulated result |');
   console.log('| :--- | ---: |');
   console.log(`| No capable hospital (closest-capable policy fell back to closest) | ${pct(noCapableHospital)} (${noCapableHospital}/${draws}) |`);
+  console.log(`| No available tier match (availability baseline used its fallback) | ${pct(noAvailableCapableHospital)} (${noAvailableCapableHospital}/${draws}) |`);
   console.log(`| GoldenHour OS choice changed at −50% penalty weights | ${pct(lowerWeightChanges)} (${lowerWeightChanges}/${draws}) |`);
   console.log(`| GoldenHour OS choice changed at +50% penalty weights | ${pct(higherWeightChanges)} (${higherWeightChanges}/${draws}) |`);
   console.log(`| GoldenHour OS choice changed at either weight setting | ${pct(anyWeightChanges)} (${anyWeightChanges}/${draws}) |`);

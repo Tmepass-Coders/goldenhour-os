@@ -59,25 +59,26 @@ After the app has cached its public screens, the reporter can open on a weak or 
 
 ## Simulation results
 
-The benchmark runs the same **500 seeded Bengaluru corridor crashes** through three policies under identical simulated traffic, hospital loads, resource outages, and status ages.
+The benchmark runs the same **500 seeded Bengaluru corridor crashes** through four policies under identical simulated traffic, hospital loads, resource outages, and status ages.
 
-| Routing strategy | Trauma capability match ↑ | Mean travel ETA ↓ | Mean model ETDC ↓ | ER load of at least 95% ↓ |
-| --- | ---: | ---: | ---: | ---: |
-| Closest by road distance | 36.0% (180/500) | 15.48 min | 50.12 min | 10.8% (54/500) |
-| Closest capable by road distance | 99.8% (499/500) | 22.35 min | 36.88 min | 11.6% (58/500) |
-| GoldenHour OS | 89.8% (449/500) | 21.37 min | 29.82 min | 0.4% (2/500) |
+| Routing strategy | Trauma-tier match | ER load ≥95% | Mean travel ETA | Secondary-transfer risk | Mean model score under assumed weights (ETDC) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Closest by road distance | 36.0% (180/500) | 10.8% (54/500) | 15.48 min | 64.0% (320/500) | 50.12 min |
+| Closest capable by road distance | 99.8% (499/500) | 11.6% (58/500) | 22.35 min | 0.2% (1/500) | 36.88 min |
+| Closest capable and available | 99.8% (499/500) | 0.2% (1/500) | 23.37 min | 0.2% (1/500) | 33.62 min |
+| GoldenHour OS | 89.8% (449/500) | 0.4% (2/500) | 21.37 min | 10.2% (51/500) | 29.82 min |
 
 ```mermaid
 xychart-beta
     title "Mean modeled time to definitive care across 500 simulated crashes"
-    x-axis ["Closest", "Closest capable", "GoldenHour OS"]
+    x-axis ["Closest", "Closest capable", "Capable + available", "GoldenHour OS"]
     y-axis "Model ETDC (minutes)" 0 --> 60
-    bar [50.12, 36.88, 29.82]
+    bar [50.12, 36.88, 33.62, 29.82]
 ```
 
-The closest-capable policy chooses the nearest facility with the required **effective** trauma tier. It falls back to the closest hospital if none match, which happened once. GoldenHour OS picked a lower-tier facility in **50 runs where a matching facility existed**. Its lower mean ETDC reflects the objective it optimizes, and its recommendations changed in **33.8%** of runs at either the −50% or +50% penalty setting.
+The closest-capable and available baseline requires the simulated effective trauma tier, ER load below 95%, and a trauma ICU bed for L1 cases. If none qualifies, it falls back to the closest tier match and then to the closest hospital. Secondary-transfer risk counts tier mismatches and serves as a proxy.
 
-These are model results. They measure policy behavior under assumed weights. A shadow-mode field study is needed to estimate effects on transfer rates, time to care, and ER handover delay. The [full evaluation](evaluation.md) includes six individual crash scenarios, the weight analysis, and stress cases.
+This benchmark compares policies under assumed weights. Its results are simulations. See the [full evaluation](evaluation.md) for crash scenarios, sensitivity analysis, and stress cases.
 
 ## Run locally
 
