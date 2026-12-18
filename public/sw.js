@@ -1,13 +1,13 @@
-const CACHE_NAME = 'goldenhour-os-shell-v4';
-const APP_SHELL = ['/', '/report', '/manifest.json', '/icon.svg', '/images/corridor-hero.jpg'];
-const CACHEABLE_NAV_PATHS = new Set(['/', '/report']);
+const CACHE_NAME = 'goldenhour-os-shell-v5';
+const APP_SHELL = ['/', '/report', '/demo', '/manifest.json', '/icon.svg', '/images/corridor-hero.jpg'];
+const CACHEABLE_NAV_PATHS = new Set(['/', '/report', '/demo']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(APP_SHELL);
 
-    // Cache the bundles referenced by each public page so the reporter can start offline.
+    // Cache the bundles referenced by each public page so the reporter and guided demo can start offline.
     const assets = new Set();
     for (const path of CACHEABLE_NAV_PATHS) {
       const response = await cache.match(path);

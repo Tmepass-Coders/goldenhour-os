@@ -1,9 +1,9 @@
 import { CRASH_PRESETS } from '../src/config/presets';
 import { ROUTING_CONFIG, scalePenaltyWeights } from '../src/config/routing';
-import { rankHospitalsForCrash } from '../src/lib/routingEngine';
+import { findNearestCapableHospital, rankHospitalsForCrash } from '../src/lib/routingEngine';
 import { mergeWorstCaseTriage } from '../src/lib/duplicateMerge';
 import { createSeededRng } from '../src/lib/seededRng';
-import { SEED_HOSPITALS } from '../supabase/seed';
+import { SEED_HOSPITALS } from '../src/data/seedHospitals';
 import type {
   AirwayState,
   AvpuState,
@@ -11,6 +11,7 @@ import type {
   CrashMechanism,
   CrashPreset,
   HospitalRecord,
+  HospitalRouteEvaluation,
   RoutingConfig,
   TrafficRegime,
   TriageInput,
@@ -82,9 +83,18 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     'EJECTION_OR_ROLLOVER',
   ];
 
+  const strategies = {
+    'Closest by road distance': [] as HospitalRouteEvaluation[],
+    'Closest capable by road distance': [] as HospitalRouteEvaluation[],
+    'GoldenHour OS': [] as HospitalRouteEvaluation[],
+  };
+  const lowerWeights = scalePenaltyWeights(ROUTING_CONFIG, 0.5);
+  const higherWeights = scalePenaltyWeights(ROUTING_CONFIG, 1.5);
   const savedEtdcList: number[] = [];
-  let nearCapMatches = 0;
-  let recCapMatches = 0;
+  let noCapableHospital = 0;
+  let lowerWeightChanges = 0;
+  let higherWeightChanges = 0;
+  let anyWeightChanges = 0;
   let avoidedTransfers = 0;
   let stabilizeFirstCount = 0;
   let stalenessDiversionCount = 0;
@@ -102,7 +112,7 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     };
 
     const perturbedHospitals: HospitalRecord[] = SEED_HOSPITALS.map((h) => {
-      // Vary ER load (+/- 25% plus occasional 98% surge spike)
+      // Vary ER load by ±20 percentage points, with occasional 98% surge spikes.
       const spike = rng() < 0.12;
       const loadDelta = Math.round((rng() - 0.5) * 40);
       const sim_er_load_pct = spike
@@ -132,18 +142,26 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
       };
     });
 
-    const decision = rankHospitalsForCrash({
-      crashLat,
-      crashLng,
-      trafficRegime,
-      triageInput,
-      hospitals: perturbedHospitals,
-      nowMs,
-    });
+    const scenario = { crashLat, crashLng, trafficRegime, triageInput, hospitals: perturbedHospitals, nowMs };
+    const decision = rankHospitalsForCrash(scenario);
+    const nearestCapable = findNearestCapableHospital(decision.rankedHospitals);
+    if (!nearestCapable) noCapableHospital += 1;
+
+    strategies['Closest by road distance'].push(decision.nearestHospital);
+    strategies['Closest capable by road distance'].push(nearestCapable ?? decision.nearestHospital);
+    strategies['GoldenHour OS'].push(decision.recommendedHospital);
+
+    const baselineCode = decision.recommendedHospital.hospital.code;
+    const lowerChanged = rankHospitalsForCrash({ ...scenario, config: lowerWeights })
+      .recommendedHospital.hospital.code !== baselineCode;
+    const higherChanged = rankHospitalsForCrash({ ...scenario, config: higherWeights })
+      .recommendedHospital.hospital.code !== baselineCode;
+
+    if (lowerChanged) lowerWeightChanges += 1;
+    if (higherChanged) higherWeightChanges += 1;
+    if (lowerChanged || higherChanged) anyWeightChanges += 1;
 
     savedEtdcList.push(decision.etdcSavedMin);
-    if (decision.nearestHospital.capabilityMatch) nearCapMatches += 1;
-    if (decision.recommendedHospital.capabilityMatch) recCapMatches += 1;
     if (decision.avoidedTransfer) avoidedTransfers += 1;
     if (decision.stabilizeFirstAdvisory) stabilizeFirstCount += 1;
 
@@ -152,14 +170,7 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
       ...h,
       status_updated_at: new Date(nowMs - 5 * 60_000).toISOString(),
     }));
-    const freshDecision = rankHospitalsForCrash({
-      crashLat,
-      crashLng,
-      trafficRegime,
-      triageInput,
-      hospitals: freshHospitals,
-      nowMs,
-    });
+    const freshDecision = rankHospitalsForCrash({ ...scenario, hospitals: freshHospitals });
     if (
       decision.recommendedHospital.hospital.code !==
       freshDecision.recommendedHospital.hospital.code
@@ -184,11 +195,25 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     `### 500-Crash Seeded Monte Carlo Corridor Benchmark — SIMULATION RESULTS (seed=${seed}, assumed weights, SIMULATED hospital states)`
   );
   console.log('');
-  console.log('| Benchmark Metric | Simulated Result |');
-  console.log('| :--- | :--- |');
-  console.log(
-    `| Capability Match Rate (Nearest -> Recommended) | ${pct(nearCapMatches)} (${nearCapMatches}/${draws}) -> ${pct(recCapMatches)} (${recCapMatches}/${draws}) |`
-  );
+  console.log('| Routing strategy | Capability match | Mean travel ETA | Mean model ETDC | Median model ETDC | ER load ≥95% |');
+  console.log('| :--- | ---: | ---: | ---: | ---: | ---: |');
+  for (const [name, choices] of Object.entries(strategies)) {
+    const matches = choices.filter((choice) => choice.capabilityMatch).length;
+    const overloaded = choices.filter((choice) => choice.isOverloaded).length;
+    const etdc = choices.map((choice) => choice.etdcMin);
+    console.log(
+      `| ${name} | ${pct(matches)} (${matches}/${draws}) | ${mean(choices.map((choice) => choice.travelEtaMin)).toFixed(2)} min | ${mean(etdc).toFixed(2)} min | ${median(etdc).toFixed(2)} min | ${pct(overloaded)} (${overloaded}/${draws}) |`
+    );
+  }
+  console.log('');
+  console.log('The closest-capable policy selects by effective trauma tier and road distance, with a closest-hospital fallback when no capable facility exists. All policies are scored with the same ETDC model, which GoldenHour OS optimizes directly.');
+  console.log('');
+  console.log('| Benchmark metric | Simulated result |');
+  console.log('| :--- | ---: |');
+  console.log(`| No capable hospital (closest-capable policy fell back to closest) | ${pct(noCapableHospital)} (${noCapableHospital}/${draws}) |`);
+  console.log(`| GoldenHour OS choice changed at −50% penalty weights | ${pct(lowerWeightChanges)} (${lowerWeightChanges}/${draws}) |`);
+  console.log(`| GoldenHour OS choice changed at +50% penalty weights | ${pct(higherWeightChanges)} (${higherWeightChanges}/${draws}) |`);
+  console.log(`| GoldenHour OS choice changed at either weight setting | ${pct(anyWeightChanges)} (${anyWeightChanges}/${draws}) |`);
   console.log(
     `| Secondary Transfers Avoided | ${pct(avoidedTransfers)} (${avoidedTransfers}/${draws}) |`
   );

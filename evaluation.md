@@ -1,4 +1,4 @@
-# GoldenHour OS (v2) — Verification & Simulation Evaluation Report
+# GoldenHour OS · Verification and Simulation Evaluation
 
 > **Important Disclaimer:** All hospital trauma tiers, PM-RAHAT statuses, ER loads, ICU counts, critical asset toggles, and ETDC penalty weights evaluated below are **SIMULATED engineering assumptions** (not clinically validated protocols or live hospital telemetry). These numbers measure deterministic internal model behavior across reproducible Bengaluru North/Northwest corridor scenarios — they are **not** real-world clinical outcome claims.
 
@@ -6,7 +6,7 @@
 
 ## 1. Automated Unit Test Verification (`npm test`)
 
-Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/stage3.test.ts`): **39 / 39 tests passing**.
+Vitest covers **42 tests** in four suites.
 
 | Test File / Suite | Tests | Verified Behaviors |
 | :--- | :---: | :--- |
@@ -15,6 +15,7 @@ Executed via Vitest (`tests/coreEngine.test.ts`, `tests/stage2.test.ts`, `tests/
 | `tests/coreEngine.test.ts` — SMS & Offline Queue | **2** | Single-segment `<=160`-char GSM-7 SMS round-trip encode/decode + malformed rejection; offline queue idempotency & retry handling. |
 | `tests/stage2.test.ts` — Duplicate Merge, Escalation, SMS Ingest & Rate Limit | **9** | Merge within `<=300 m` & `<=10 min`; non-merge at `>300 m`, `>10 min`, or closed (`handed_over`) incidents; worst-case escalation (`L3 -> L1` and additive `L2 + L2 -> L1`); non-downgrade guarantee (`L1` never downgraded by milder caller); rural 2G SMS decode -> `HAVERSINE_FALLBACK` routing; sliding-window per-IP rate limiter & window reset. |
 | `tests/stage3.test.ts` — Staleness, Asset Downgrades, Stabilize-First, Countdown & PRNG | **11** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m CRITICAL_STALE`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) & 24x7 OT OFF (`L2 -> L3`) downgrades; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights; ER countdown anchor stability (`dispatched_at` ignoring `updated_at`); Two-Stage Stabilize-First advisory trigger & non-trigger guards; deterministic seeded PRNG (`seed=2027`). |
+| `tests/demoBenchmark.test.ts` — Guided Demo and Baseline Comparison | **3** | A single incident ID and an anchored ETA reach the mock ER packet. The closest-capable policy uses road distance and identifies when no tier match exists. |
 
 ---
 
@@ -79,20 +80,33 @@ Evaluated on the Avalahalli L1 head-injury crash (`13.1365, 77.5646`, `FREE_FLOW
 
 Deterministic mulberry32 PRNG (`seed=2027`, `src/lib/seededRng.ts`) sampling 500 crashes across the Bengaluru North/NW bounding box (`lat 13.02..13.27`, `lng 77.49..77.71`) with randomized triage severity, traffic regime, ER surge spikes, random critical asset outages, and random hospital telemetry staleness (`0..6h`), using assumed penalty weights and SIMULATED hospital states:
 
-| Benchmark Metric | Simulated Result |
-| :--- | :--- |
-| Capability Match Rate (Nearest -> Recommended) | `36.0% (180/500) -> 89.8% (449/500)` |
-| Secondary Transfers Avoided | `53.8% (269/500)` |
-| Simulated ETDC Saved (Mean / P50 / P90) | `20.3 min / 13.2 min / 52 min` |
-| Stabilize-First Advisory Trigger Rate | `1.0% (5/500)` |
-| Staleness Diversion Rate (vs Fresh Baseline) | `25.8% (129/500)` |
-| Saturated / Degraded All-L1 Edge Case Rate | `0.4% (2/500)` |
+| Routing strategy | Capability match | Mean travel ETA | Mean model ETDC | Median model ETDC | ER load ≥95% |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Closest by road distance | 36.0% (180/500) | 15.48 min | 50.12 min | 47.60 min | 10.8% (54/500) |
+| Closest capable by road distance | 99.8% (499/500) | 22.35 min | 36.88 min | 33.00 min | 11.6% (58/500) |
+| GoldenHour OS | 89.8% (449/500) | 21.37 min | 29.82 min | 28.70 min | 0.4% (2/500) |
+
+The closest-capable policy selects by effective trauma tier and road distance, with a closest-hospital fallback when no capable facility exists. All policies are scored with the same ETDC model, which GoldenHour OS optimizes directly.
+
+| Benchmark metric | Simulated result |
+| :--- | ---: |
+| No capable hospital (closest-capable policy fell back to closest) | 0.2% (1/500) |
+| GoldenHour OS choice changed at −50% penalty weights | 22.0% (110/500) |
+| GoldenHour OS choice changed at +50% penalty weights | 13.0% (65/500) |
+| GoldenHour OS choice changed at either weight setting | 33.8% (169/500) |
+| Secondary Transfers Avoided | 53.8% (269/500) |
+| Simulated ETDC Saved (Mean / P50 / P90) | 20.3 min / 13.2 min / 52 min |
+| Stabilize-First Advisory Trigger Rate | 1.0% (5/500) |
+| Staleness Diversion Rate (vs Fresh Baseline) | 25.8% (129/500) |
+| Saturated / Degraded All-L1 Edge Case Rate | 0.4% (2/500) |
+
+Closest-capable matched the required effective trauma tier in 499 runs. GoldenHour OS matched in 449, which means it chose a lower-tier facility in 50 runs where a matching facility existed. It selected fewer overloaded ERs and achieved the lowest mean ETDC under the assumed model. The transfer-avoidance row counts cases where GoldenHour OS matched the trauma tier and the closest hospital did not. It is a capability-based proxy for avoiding a transfer.
 
 ---
 
 ## 6. Honest Methodological Notes
 
-1. **Structural behavior vs weight-dependent minutes:** Scaling all penalty weights by `-50% / baseline / +50%` shifts mean simulated ETDC improvement across `7.75 / 19.45 / 31.38 min`. The stronger engineering validation is **structural reliability**: **5 of 6** baseline recommendations remain identical across a `3×` weight span, capability match rises from `36.0% → 89.8%` across 500 perturbed corridor crashes, and all 4 Stage 3 stress tests trigger the exact expected safety diversion or escalation.
+1. **Structural behavior vs weight-dependent minutes:** Scaling all penalty weights by `-50% / baseline / +50%` shifts mean simulated ETDC improvement across `7.75 / 19.45 / 31.38 min`. The stronger engineering validation is **structural reliability**: **5 of 6** individual preset recommendations remain identical across the tested range. Across 500 randomized crashes, **169 of 500** GoldenHour OS decisions change at one or both ends of that range.
 2. **Scenarios 1 and 6 show `0.0 min` improvement by design:**
    * **Scenario 1 (NH-44 Hebbal, L2):** Nearest `Manipal Hospital Hebbal` and `Aster CMI Hospital` are both L1-capable PM-RAHAT Designated hospitals tied at `10.7m` ETDC; at `+50%` weights, congestion penalty pushes the choice to less-loaded `Ramaiah Memorial Hospital` (`12.4m`).
    * **Scenario 6 (Avalahalli, L3 minor fall):** Intentionally routes to nearest local L3 `PM-RAHAT Lite` clinic (`Navachethana Hospital`, `8.5m`, `0.0m` bypass) so minor injuries do not crowd tertiary trauma centers.

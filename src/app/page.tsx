@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import {
-  Activity, ArrowDown, ArrowRight, ArrowUpRight, ClipboardPlus, Hospital, LockKeyhole,
-  MapPin, Navigation, Phone, Radio, ShieldCheck,
+  Activity, ArrowRight, ArrowUpRight, ClipboardPlus, Hospital, LockKeyhole,
+  MapPin, Navigation, Phone, Play, Radio, ShieldCheck,
 } from 'lucide-react';
 import { Brand } from '../components/Brand';
 import { JudgeDemoBar } from '../components/JudgeDemoBar';
@@ -31,6 +31,7 @@ export default function HomeGatewayPage() {
           <Brand />
           <nav aria-label="Main navigation" className={styles.nav}>
             <a href="#how-it-works">How it works</a>
+            <Link href="/demo">Guided demo</Link>
             <a href="#demo">Demo workspaces</a>
           </nav>
           <Link href="/ops/login" className="gh-button gh-button-dark">
@@ -52,9 +53,9 @@ export default function HomeGatewayPage() {
               <Link href="/report" className="gh-button gh-button-gold">
                 <ClipboardPlus size={18} aria-hidden="true" /> Report a crash <ArrowRight size={17} aria-hidden="true" />
               </Link>
-              <a href="#demo" className="gh-button gh-button-dark">
-                Explore the demo <ArrowDown size={16} aria-hidden="true" />
-              </a>
+              <Link href="/demo" className="gh-button gh-button-dark">
+                <Play size={16} aria-hidden="true" /> Run guided demo
+              </Link>
             </div>
             <div className={styles.reportDetails}>
               <span><ShieldCheck size={15} aria-hidden="true" /> No login to report</span>

@@ -234,6 +234,18 @@ function buildRecommendationSummary(
   return `${travelPhrase} to ${recommended.hospital.name} because it ${reasonClause} (tied ETDC at ${recommended.etdcMin.toFixed(1)}m).`;
 }
 
+function compareHospitalDistance(a: HospitalRouteEvaluation, b: HospitalRouteEvaluation): number {
+  return a.distanceKm - b.distanceKm ||
+    a.travelEtaMin - b.travelEtaMin ||
+    a.hospital.code.localeCompare(b.hospital.code);
+}
+
+export function findNearestCapableHospital(
+  hospitals: HospitalRouteEvaluation[]
+): HospitalRouteEvaluation | undefined {
+  return hospitals.filter((hospital) => hospital.capabilityMatch).sort(compareHospitalDistance)[0];
+}
+
 export function rankHospitalsForCrash(params: {
   crashLat: number;
   crashLng: number;
@@ -350,11 +362,7 @@ export function rankHospitalsForCrash(params: {
   });
 
   // Deterministic nearest hospital ranking (baseline: shortest road distance -> travel ETA -> code)
-  const byNearest = [...evaluations].sort((a, b) => {
-    if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
-    if (a.travelEtaMin !== b.travelEtaMin) return a.travelEtaMin - b.travelEtaMin;
-    return a.hospital.code.localeCompare(b.hospital.code);
-  });
+  const byNearest = [...evaluations].sort(compareHospitalDistance);
 
   // Deterministic ETDC recommendation ranking (ETDC -> better effective trauma tier -> travel ETA -> ER load -> code)
   const rankedHospitals = [...evaluations].sort((a, b) => {

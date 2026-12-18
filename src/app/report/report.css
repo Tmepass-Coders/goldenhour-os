@@ -104,16 +104,16 @@
   overflow-wrap: anywhere;
 }
 
-.gh-report-progress button > span {
+.gh-report-progress button > span[aria-hidden] {
   display: block;
   height: 5px;
   border-radius: 4px;
   background: var(--gh-border);
 }
 
-.gh-report-progress button[data-complete='true'] > span { background: #657b6d; }
+.gh-report-progress button[data-complete='true'] > span[aria-hidden] { background: #657b6d; }
 .gh-report-progress button[aria-current='step'] { color: var(--gh-ink); font-weight: 780; }
-.gh-report-progress button[aria-current='step'] > span { background: var(--report-active-border); }
+.gh-report-progress button[aria-current='step'] > span[aria-hidden] { background: var(--report-active-border); }
 
 .gh-report-question {
   color: var(--gh-ink);
@@ -170,3 +170,15 @@
 }
 
 .gh-report-question:focus { outline: none; }
+
+.gh-report-progress button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.gh-report-confirm {
+  padding: 12px 14px;
+  border: 1px solid var(--report-active-border);
+  border-radius: 10px;
+  background: var(--report-active);
+}

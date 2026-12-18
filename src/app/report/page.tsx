@@ -82,6 +82,14 @@ const WIZARD_LABELS: Record<
     dayControl: string;
     prototype: string;
     privacy: string;
+    answerRequired: string;
+    answered: string;
+    locationRequired: string;
+    confirmLocation: string;
+    locationConfirmed: string;
+    gpsLocating: string;
+    smsUnavailable: string;
+    score: string;
     statusSteps: Array<{ key: ScopedReceipt['incidentStatus']; label: string }>;
   }
 > = {
@@ -99,6 +107,14 @@ const WIZARD_LABELS: Record<
     dayControl: 'Turn off low-glare mode',
     prototype: 'Prototype · Simulated data',
     privacy: 'No login or personal details required.',
+    answerRequired: 'Choose an answer to continue.',
+    answered: 'Answered',
+    locationRequired: 'Use GPS or select a corridor landmark. Add details to describe the spot.',
+    confirmLocation: 'I confirm these coordinates match the crash location.',
+    locationConfirmed: 'Location confirmed',
+    gpsLocating: 'Finding location…',
+    smsUnavailable: 'Answer the four questions and confirm the crash location to get an SMS code.',
+    score: 'Score',
     statusSteps: [
       { key: 'triaged', label: 'Received' },
       { key: 'dispatched', label: 'Assigned' },
@@ -120,6 +136,14 @@ const WIZARD_LABELS: Record<
     dayControl: 'ಕಡಿಮೆ ಬೆಳಕಿನ ಮೋಡ್ ಆಫ್ ಮಾಡಿ',
     prototype: 'ಪ್ರೋಟೋಟೈಪ್ · ಅನುಕರಿಸಿದ ಡೇಟಾ',
     privacy: 'ಲಾಗಿನ್ ಅಥವಾ ವೈಯಕ್ತಿಕ ವಿವರಗಳ ಅಗತ್ಯವಿಲ್ಲ.',
+    answerRequired: 'ಮುಂದುವರಿಯಲು ಉತ್ತರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+    answered: 'ಉತ್ತರಿಸಲಾಗಿದೆ',
+    locationRequired: 'GPS ಬಳಸಿ ಅಥವಾ ಹೆದ್ದಾರಿಯ ಗುರುತನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಸ್ಥಳದ ವಿವರಗಳನ್ನು ಸೇರಿಸಿ.',
+    confirmLocation: 'ಈ ನಿರ್ದೇಶಾಂಕಗಳು ಅಪಘಾತದ ಸ್ಥಳಕ್ಕೆ ಹೊಂದುತ್ತವೆ ಎಂದು ದೃಢೀಕರಿಸುತ್ತೇನೆ.',
+    locationConfirmed: 'ಸ್ಥಳ ದೃಢೀಕರಿಸಲಾಗಿದೆ',
+    gpsLocating: 'ಸ್ಥಳವನ್ನು ಹುಡುಕಲಾಗುತ್ತಿದೆ…',
+    smsUnavailable: 'SMS ಕೋಡ್ ಪಡೆಯಲು ನಾಲ್ಕು ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ ಮತ್ತು ಅಪಘಾತದ ಸ್ಥಳವನ್ನು ದೃಢೀಕರಿಸಿ.',
+    score: 'ಅಂಕ',
     statusSteps: [
       { key: 'triaged', label: 'ಸ್ವೀಕೃತ' },
       { key: 'dispatched', label: 'ನಿಗದಿತ' },
@@ -141,6 +165,14 @@ const WIZARD_LABELS: Record<
     dayControl: 'कम रोशनी वाला मोड बंद करें',
     prototype: 'प्रोटोटाइप · सिम्युलेटेड डेटा',
     privacy: 'लॉगिन या निजी जानकारी की ज़रूरत नहीं है।',
+    answerRequired: 'आगे बढ़ने के लिए एक जवाब चुनें।',
+    answered: 'जवाब दिया गया',
+    locationRequired: 'GPS का उपयोग करें या कॉरिडोर का कोई स्थान चुनें। जगह का विवरण जोड़ें।',
+    confirmLocation: 'मैं पुष्टि करता/करती हूँ कि ये निर्देशांक दुर्घटना स्थल के हैं।',
+    locationConfirmed: 'स्थान की पुष्टि हो गई',
+    gpsLocating: 'स्थान खोज रहे हैं…',
+    smsUnavailable: 'SMS कोड पाने के लिए चारों सवालों के जवाब दें और दुर्घटना स्थल की पुष्टि करें।',
+    score: 'स्कोर',
     statusSteps: [
       { key: 'triaged', label: 'प्राप्त' },
       { key: 'dispatched', label: 'निर्धारित' },
@@ -164,14 +196,16 @@ export default function PublicReporterPage() {
       questionPanel.current?.querySelector<HTMLElement>('.gh-report-question')?.focus();
     }
   }, [step]);
-  const [avpu, setAvpu] = useState<AvpuState>('A');
-  const [bleeding, setBleeding] = useState<BleedingState>('NONE');
-  const [airway, setAirway] = useState<AirwayState>('CLEAR');
-  const [mechanism, setMechanism] = useState<CrashMechanism>('TWO_WHEELER_MODERATE');
+  const [avpu, setAvpu] = useState<AvpuState | null>(null);
+  const [bleeding, setBleeding] = useState<BleedingState | null>(null);
+  const [airway, setAirway] = useState<AirwayState | null>(null);
+  const [mechanism, setMechanism] = useState<CrashMechanism | null>(null);
   const [trafficRegime, setTrafficRegime] = useState<TrafficRegime>('MODERATE');
-  const [crashLat, setCrashLat] = useState(13.1365);
-  const [crashLng, setCrashLng] = useState(77.5646);
-  const [locationLabel, setLocationLabel] = useState(CORRIDOR_LANDMARKS[0].label);
+  const [location, setLocation] = useState<(typeof CORRIDOR_LANDMARKS)[number] | null>(null);
+  const [locationLabel, setLocationLabel] = useState('');
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const gpsRequest = useRef(0);
 
   const [browserOffline, setBrowserOffline] = useState(false);
   const [simulatedOffline, setSimulatedOffline] = useState(false);
@@ -195,26 +229,23 @@ export default function PublicReporterPage() {
     if (isOfflineEffective || pendingQueue.length > 0) setBackupOpen(true);
   }, [isOfflineEffective, pendingQueue.length]);
 
-  const triageInput: TriageInput = useMemo(
-    () => ({ avpu, bleeding, airway, mechanism }),
-    [avpu, bleeding, airway, mechanism]
-  );
-
-  const triagePreview = useMemo(() => evaluateTriage(triageInput), [triageInput]);
-
-  const smsString = useMemo(
-    () =>
-      encodeSmsPayload({
-        incidentCode: activeReceipt?.reportCode ?? 'PUB-ALERT',
-        lat: crashLat,
-        lng: crashLng,
-        triageLevel: triagePreview.level,
-        triageInput,
-      }),
-    [activeReceipt?.reportCode, crashLat, crashLng, triagePreview.level, triageInput]
-  );
-
-  const displayedSmsString = activeReceipt?.smsPayload || smsString;
+  const answers = [avpu, bleeding, airway, mechanism];
+  const firstUnanswered = answers.indexOf(null);
+  const lastReachableStep = firstUnanswered === -1 ? TOTAL_STEPS : firstUnanswered + 1;
+  const triageInput: TriageInput | null =
+    avpu && bleeding && airway && mechanism ? { avpu, bleeding, airway, mechanism } : null;
+  const triagePreview = triageInput ? evaluateTriage(triageInput) : null;
+  const readyLocation = location && locationConfirmed && locationLabel.trim() ? location : null;
+  const displayedSmsString = activeReceipt?.smsPayload ||
+    (readyLocation && triageInput && triagePreview && !locating
+      ? encodeSmsPayload({
+          incidentCode: 'PUB-ALERT',
+          lat: readyLocation.lat,
+          lng: readyLocation.lng,
+          triageLevel: triagePreview.level,
+          triageInput,
+        })
+      : null);
 
   const refreshQueueState = useCallback(() => {
     setPendingQueue(offlineQueue.getPending());
@@ -327,25 +358,59 @@ export default function PublicReporterPage() {
     }
   }, [flushOfflineQueue, isOfflineEffective, offlineQueue]);
 
+  function selectLocation(nextLocation: NonNullable<typeof location>) {
+    gpsRequest.current += 1;
+    setLocating(false);
+    setLocation(nextLocation);
+    setLocationLabel(nextLocation.label);
+    setLocationConfirmed(false);
+    setFeedback(null);
+  }
+
   function handleUseGps() {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    if (!navigator.geolocation) {
       setFeedback({ type: 'err', text: t.gpsDenied });
       return;
     }
+    const requestId = ++gpsRequest.current;
+    setLocating(true);
+    setFeedback(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCrashLat(Number(pos.coords.latitude.toFixed(4)));
-        setCrashLng(Number(pos.coords.longitude.toFixed(4)));
-        setLocationLabel(
-          `GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`
-        );
+      ({ coords }) => {
+        if (requestId !== gpsRequest.current) return;
+        const lat = Number(coords.latitude.toFixed(4));
+        const lng = Number(coords.longitude.toFixed(4));
+        selectLocation({ lat, lng, label: `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})` });
         setFeedback({ type: 'ok', text: t.gpsSuccess });
       },
       () => {
+        if (requestId !== gpsRequest.current) return;
+        setLocating(false);
         setFeedback({ type: 'err', text: t.gpsDenied });
       },
       { enableHighAccuracy: true, timeout: 6000 }
     );
+  }
+
+  function startNewReport() {
+    gpsRequest.current += 1;
+    setActiveReceipt(null);
+    setStep(1);
+    setAvpu(null);
+    setBleeding(null);
+    setAirway(null);
+    setMechanism(null);
+    setTrafficRegime('MODERATE');
+    setLocation(null);
+    setLocationLabel('');
+    setLocationConfirmed(false);
+    setLocating(false);
+    setFeedback(null);
+    try {
+      window.localStorage.removeItem(RECEIPT_STORAGE_KEY);
+    } catch {
+      // Browser storage may be unavailable.
+    }
   }
 
   async function handleCopySms(textToCopy: string) {
@@ -387,6 +452,7 @@ export default function PublicReporterPage() {
   }
 
   async function handleSubmit() {
+    if (!readyLocation || !triageInput || !triagePreview || locating || submitting || flushingQueue) return;
     setFeedback(null);
 
     const clientOfflineId =
@@ -396,8 +462,8 @@ export default function PublicReporterPage() {
 
     const generatedSms = encodeSmsPayload({
       incidentCode: `OFF-${clientOfflineId.slice(0, 6).toUpperCase()}`,
-      lat: crashLat,
-      lng: crashLng,
+      lat: readyLocation.lat,
+      lng: readyLocation.lng,
       triageLevel: triagePreview.level,
       triageInput,
     });
@@ -405,9 +471,9 @@ export default function PublicReporterPage() {
     const offlinePayload: OfflineIncidentPayload = {
       clientOfflineId,
       createdAt: new Date().toISOString(),
-      crashLat,
-      crashLng,
-      locationLabel: locationLabel.trim() || 'Highway Crash Location',
+      crashLat: readyLocation.lat,
+      crashLng: readyLocation.lng,
+      locationLabel: locationLabel.trim(),
       trafficRegime,
       triageInput,
       smsPayload: generatedSms,
@@ -463,10 +529,10 @@ export default function PublicReporterPage() {
   }
 
   const levelPillStyle =
-    triagePreview.level === 'L1'
+    triagePreview?.level === 'L1'
       ? 'bg-red-700 text-white'
-      : triagePreview.level === 'L2'
-        ? 'bg-amber-600 text-white'
+      : triagePreview?.level === 'L2'
+        ? 'bg-amber-100 text-amber-950'
         : 'bg-emerald-700 text-white';
 
   const statusOrder: ScopedReceipt['incidentStatus'][] = [
@@ -631,15 +697,7 @@ export default function PublicReporterPage() {
                   <p className="max-w-sm text-xs text-slate-500">{t.receiptPrivacyNote}</p>
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveReceipt(null);
-                      setStep(1);
-                      try {
-                        window.localStorage.removeItem(RECEIPT_STORAGE_KEY);
-                      } catch {
-                        // ignore
-                      }
-                    }}
+                    onClick={startNewReport}
                     className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
                   >
                     {t.receiptNewReportBtn}
@@ -654,16 +712,19 @@ export default function PublicReporterPage() {
                   <div className="grid grid-cols-5 gap-1.5">
                     {w.stepNames.map((label, idx) => {
                       const stepNumber = idx + 1;
+                      const complete = stepNumber === TOTAL_STEPS ? Boolean(readyLocation) : answers[idx] !== null;
                       return (
                         <button
                           key={label}
                           type="button"
                           aria-current={stepNumber === step ? 'step' : undefined}
+                          disabled={stepNumber > lastReachableStep}
                           onClick={() => setStep(stepNumber)}
-                          data-complete={stepNumber < step}
+                          data-complete={complete}
                         >
                           <span aria-hidden="true" />
                           {label}
+                          {complete && <span className="sr-only">{stepNumber === TOTAL_STEPS ? w.locationConfirmed : w.answered}</span>}
                         </button>
                       );
                     })}
@@ -811,25 +872,22 @@ export default function PublicReporterPage() {
                       <button
                         type="button"
                         onClick={handleUseGps}
+                        disabled={locating}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50"
                       >
-                        <MapPin className="h-3.5 w-3.5 text-red-700" /> {t.useGpsBtn}
+                        <MapPin className="h-3.5 w-3.5 text-red-700" /> {locating ? w.gpsLocating : t.useGpsBtn}
                       </button>
                     </div>
 
-                    {/* Quick-Tap Corridor Landmarks */}
+                    <p className="text-sm text-[var(--gh-muted)]">{w.locationRequired}</p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {CORRIDOR_LANDMARKS.map((lm) => {
-                        const active = crashLat === lm.lat && crashLng === lm.lng;
+                        const active = location?.label === lm.label;
                         return (
                           <button
                             key={lm.label}
                             type="button"
-                            onClick={() => {
-                              setCrashLat(lm.lat);
-                              setCrashLng(lm.lng);
-                              setLocationLabel(lm.label);
-                            }}
+                            onClick={() => selectLocation(lm)}
                             className="gh-report-option gh-landmark"
                             aria-pressed={active}
                           >
@@ -851,7 +909,12 @@ export default function PublicReporterPage() {
                           id="pub-location-text"
                           type="text"
                           value={locationLabel}
-                          onChange={(e) => setLocationLabel(e.target.value)}
+                          maxLength={200}
+                          disabled={!location}
+                          onChange={(e) => {
+                            setLocationLabel(e.target.value);
+                            setLocationConfirmed(false);
+                          }}
                           className="gh-field text-sm"
                         />
                       </div>
@@ -879,24 +942,39 @@ export default function PublicReporterPage() {
                       </div>
                     </div>
 
-                    {/* Compact Pre-Send Summary Strip */}
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-slate-800">{w.summaryHeading}</span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${levelPillStyle}`}
-                        >
-                          {triagePreview.level} • Score {triagePreview.score}
-                        </span>
+                    {location && (
+                      <div className="gh-report-confirm">
+                        <p className="font-mono text-xs text-[var(--gh-muted)]">
+                          GPS {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
+                        </p>
+                        <label className="mt-2 flex items-start gap-2.5 text-sm font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={locationConfirmed}
+                            disabled={!locationLabel.trim() || locating}
+                            onChange={(event) => setLocationConfirmed(event.target.checked)}
+                            className="mt-1 h-4 w-4 shrink-0 accent-emerald-700"
+                          />
+                          {w.confirmLocation}
+                        </label>
                       </div>
-                      <p className="mt-1.5 text-slate-600">
-                        {t.avpuOptions[avpu].title} • {t.bleedingOptions[bleeding].title} •{' '}
-                        {t.airwayOptions[airway].title} • {t.mechanismOptions[mechanism]}
-                      </p>
-                      <p className="mt-1 font-mono text-xs text-slate-500">
-                        GPS: {crashLat.toFixed(4)}, {crashLng.toFixed(4)}
-                      </p>
-                    </div>
+                    )}
+
+                    {triageInput && triagePreview && (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-slate-800">{w.summaryHeading}</span>
+                          <span className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${levelPillStyle}`}>
+                            {triagePreview.level} · {w.score} {triagePreview.score}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-slate-600">
+                          {t.avpuOptions[triageInput.avpu].title} · {t.bleedingOptions[triageInput.bleeding].title} ·{' '}
+                          {t.airwayOptions[triageInput.airway].title} · {t.mechanismOptions[triageInput.mechanism]}
+                        </p>
+                        {readyLocation && <p className="mt-1.5 font-semibold text-emerald-700">{w.locationConfirmed}</p>}
+                      </div>
+                    )}
 
                     {feedback && (
                       <div
@@ -912,7 +990,7 @@ export default function PublicReporterPage() {
 
                     <button
                       type="button"
-                      disabled={submitting || flushingQueue}
+                      disabled={!readyLocation || !triageInput || locating || submitting || flushingQueue}
                       onClick={handleSubmit}
                       className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-3.5 text-sm font-bold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
                     >
@@ -924,6 +1002,10 @@ export default function PublicReporterPage() {
                           : t.submitOnlineBtn}
                     </button>
                   </div>
+                )}
+
+                {step < TOTAL_STEPS && step >= lastReachableStep && (
+                  <p className="mt-4 text-sm text-[var(--gh-muted)]">{w.answerRequired}</p>
                 )}
 
                 {/* Wizard Navigation Footer */}
@@ -940,7 +1022,8 @@ export default function PublicReporterPage() {
                   {step < TOTAL_STEPS && (
                     <button
                       type="button"
-                      onClick={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))}
+                      disabled={step >= lastReachableStep}
+                      onClick={() => setStep(step + 1)}
                       className="gh-button gh-button-gold"
                     >
                       {w.next} <ArrowRight className="h-3.5 w-3.5" />
@@ -965,33 +1048,38 @@ export default function PublicReporterPage() {
                 <span className="min-w-0 flex-1">
                   <strong className="block text-sm">{w.backupDrawer}</strong>
                   <small className="font-mono text-[var(--gh-muted)]">
-                    {displayedSmsString.length}/160 {pendingQueue.length > 0 && ` · ${t.queueTitle} (${pendingQueue.length})`}
+                    {displayedSmsString && `${displayedSmsString.length}/160`}
+                    {pendingQueue.length > 0 && ` ${t.queueTitle} (${pendingQueue.length})`}
                   </small>
                 </span>
                 {backupOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}
               </button>
 
               <div id="report-backup" hidden={!backupOpen} className="space-y-4 border-t border-[var(--gh-border)] p-4">
-                <div>
-                  <p className="text-sm text-slate-600">{t.smsSubtitle}</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <code className="block min-w-0 flex-1 break-all rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-900">
-                      {displayedSmsString}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => handleCopySms(displayedSmsString)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
-                    >
-                      {copied ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-700" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                      {copied ? t.copiedBtn : t.copyBtn}
-                    </button>
+                {displayedSmsString ? (
+                  <div>
+                    <p className="text-sm text-slate-600">{t.smsSubtitle}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <code className="block min-w-0 flex-1 break-all rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-900">
+                        {displayedSmsString}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopySms(displayedSmsString)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
+                      >
+                        {copied ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-700" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copied ? t.copiedBtn : t.copyBtn}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <p className="text-sm text-[var(--gh-muted)]">{w.smsUnavailable}</p>
+                )}
 
                 <div className="border-t border-slate-100 pt-3">
                   <div className="flex items-center justify-between gap-2">

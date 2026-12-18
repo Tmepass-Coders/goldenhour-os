@@ -1,5 +1,22 @@
 import type { CrashPreset } from '../types';
 
+export const AVALAHALLI_DEMO_PRESET: CrashPreset = {
+  id: 'l1_head_injury',
+  name: '3. L1 Head Injury (Avalahalli — Avoids L3 Transfer)',
+  description:
+    'Unresponsive rider near Avalahalli; bypasses geographically closest L3 local clinic to reach L1 neuro-capable PM-RAHAT hospital.',
+  crashLat: 13.1365,
+  crashLng: 77.5646,
+  locationLabel: 'Avalahalli Main Rd / Yelahanka Link, Bengaluru',
+  trafficRegime: 'FREE_FLOW',
+  triageInput: {
+    avpu: 'U',
+    bleeding: 'CONTROLLED',
+    airway: 'COMPROMISED',
+    mechanism: 'HIGH_SPEED_COLLISION',
+  },
+};
+
 /**
  * Six deterministic "Simulate Highway Crash" presets along the Bengaluru North/Northwest
  * corridor (Avalahalli / Yelahanka / NH-44 / NH-48) and an adjacent rural dead zone.
@@ -41,22 +58,7 @@ export const CRASH_PRESETS: CrashPreset[] = [
       mechanism: 'HIGH_SPEED_COLLISION',
     },
   },
-  {
-    id: 'l1_head_injury',
-    name: '3. L1 Head Injury (Avalahalli — Avoids L3 Transfer)',
-    description:
-      'Unresponsive rider near Avalahalli; bypasses geographically closest L3 local clinic to reach L1 neuro-capable PM-RAHAT hospital.',
-    crashLat: 13.1365,
-    crashLng: 77.5646,
-    locationLabel: 'Avalahalli Main Rd / Yelahanka Link, Bengaluru',
-    trafficRegime: 'FREE_FLOW',
-    triageInput: {
-      avpu: 'U',
-      bleeding: 'CONTROLLED',
-      airway: 'COMPROMISED',
-      mechanism: 'HIGH_SPEED_COLLISION',
-    },
-  },
+  AVALAHALLI_DEMO_PRESET,
   {
     id: 'nearest_hospital_full',
     name: '4. Nearest L1 Hospital Full (NH-44 Kogilu Cross Diversion)',

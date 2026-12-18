@@ -268,7 +268,7 @@ export function ErDeskView({
                 }`}
               >
                 <ShieldCheck className="h-4 w-4" />
-                {activeHandover.acknowledged_by_er ? 'ER Acknowledged' : 'Acknowledge Arrival'}
+                {activeHandover.acknowledged_by_er ? 'Pre-alert acknowledged' : 'Acknowledge pre-alert'}
               </button>
 
               {linkedIncident && linkedIncident.status !== 'handed_over' && (

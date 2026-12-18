@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { ArrowLeft, ArrowRight, LockKeyhole, MapPin } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LockKeyhole, MapPin, Play } from 'lucide-react';
 import { Brand } from '../../../components/Brand';
 import { JudgeDemoBar } from '../../../components/JudgeDemoBar';
 import { getRoleHomePath, loginWithCredentials } from '../../../lib/authClient';
@@ -80,6 +80,10 @@ function LoginFormContent() {
             <p className="text-2xl font-bold tracking-tight">Bengaluru North &amp; Northwest</p>
             <p className="mt-2 text-sm text-stone-200">Prototype corridor with simulated hospital readiness and mock ER handovers.</p>
           </aside>
+        </div>
+        <div className="gh-panel flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-sm text-[var(--gh-muted)]">Follow a sample crash from report through dispatch to the receiving ER. No sign-in required.</p>
+          <Link href="/demo" className="gh-button gh-button-light"><Play size={15} aria-hidden="true" /> Run guided demo</Link>
         </div>
         <JudgeDemoBar />
       </main>

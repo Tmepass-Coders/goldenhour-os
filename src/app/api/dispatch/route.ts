@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { buildMockHandoverPacket } from '../../../lib/mockHandover';
 import { requireOfficial } from '../../../lib/authServer';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { rankHospitalsForCrash } from '../../../lib/routingEngine';
@@ -7,7 +8,6 @@ import type {
   DispatchOverrideRow,
   HospitalRow,
   IncidentRow,
-  MockHandoverPacket,
   OverrideReasonCode,
 } from '../../../types/db';
 
@@ -108,44 +108,7 @@ export async function POST(request: Request) {
 
     const dispatchedAtIso = new Date().toISOString();
 
-    const mockPacket: MockHandoverPacket = {
-      disclaimer:
-        'PM-RAHAT-STYLE MOCK HANDOVER PACKET FOR PROTOTYPE DEMO — NOT CONNECTED TO OFFICIAL e-DAR OR NHA SYSTEMS.',
-      packet_version: 'PM_RAHAT_MOCK_V1',
-      incident_code: typedIncident.incident_code,
-      crash_timestamp_utc: typedIncident.created_at,
-      dispatched_at: dispatchedAtIso,
-      crash_coordinates: {
-        lat: typedIncident.crash_lat,
-        lng: typedIncident.crash_lng,
-      },
-      location_label: typedIncident.location_label,
-      triage_summary: {
-        level: typedIncident.triage_level,
-        score: typedIncident.triage_score,
-        avpu: typedIncident.avpu,
-        bleeding: typedIncident.bleeding,
-        airway: typedIncident.airway,
-        mechanism: typedIncident.mechanism,
-        reasons: typedIncident.triage_reasons,
-      },
-      receiving_hospital: {
-        code: targetHospital.code,
-        name: targetHospital.name,
-        sim_trauma_level: targetHospital.sim_trauma_level,
-        effective_trauma_level:
-          selectedEval?.effectiveTraumaLevel ?? targetHospital.sim_trauma_level,
-        capability_downgraded: selectedEval?.capabilityDowngraded ?? false,
-        missing_critical_assets: selectedEval?.missingCriticalAssets ?? [],
-        sim_pm_rahat_status: targetHospital.sim_pm_rahat_status,
-        status_label: 'SIMULATED',
-      },
-      mock_cashless_intake: {
-        scheme_reference: 'PM-RAHAT (MOCK PRE-ARRIVAL PACKET — NOT REAL e-DAR)',
-        edar_verification_status: 'MOCK_PENDING_POLICE_VERIFICATION',
-        sms_fallback_string: typedIncident.sms_payload,
-      },
-    };
+    const mockPacket = buildMockHandoverPacket(typedIncident, targetHospital, dispatchedAtIso, selectedEval);
 
     const { data: updatedIncident, error: updErr } = await supabase
       .from('incidents')
