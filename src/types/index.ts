@@ -89,6 +89,7 @@ export interface RoutingConfig {
   stalenessPenaltyMinutes: readonly StalenessTier[];
   pmRahatPenaltyMin: Record<PmRahatStatus, number>;
   precomputedZoneMatchRadiusKm: number;
+  l1MaxOperationalPenaltyMinutes: number;
   stabilizeFirst: {
     minL1TravelMinutes: number;
     maxStabilizationTravelMinutes: number;
@@ -132,6 +133,9 @@ export interface RoutingDecision {
   matchedZoneId: string | null;
   nearestHospital: HospitalRouteEvaluation;
   recommendedHospital: HospitalRouteEvaluation;
+  scoreOnlyHospital: HospitalRouteEvaluation;
+  l1SafeguardOverridden: boolean;
+  traumaTierWarning: string | null;
   rankedHospitals: HospitalRouteEvaluation[];
   etdcSavedMin: number;
   avoidedTransfer: boolean;

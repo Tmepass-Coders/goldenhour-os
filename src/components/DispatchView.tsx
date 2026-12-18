@@ -462,7 +462,9 @@ export function DispatchView({
                 <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
                   {liveDecision.etdcSavedMin > 0
                     ? `${liveDecision.etdcSavedMin.toFixed(1)} min saved`
-                    : '0.0 min — nearest optimal'}
+                    : liveDecision.etdcSavedMin < 0
+                      ? `+${Math.abs(liveDecision.etdcSavedMin).toFixed(1)} min model score`
+                      : 'Equal model score'}
                 </span>
               </div>
 
@@ -550,7 +552,7 @@ export function DispatchView({
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-950">
-                  All Corridor Hospitals Ranked by ETDC
+                  Corridor hospitals and model scores
                 </h3>
                 <p className="text-xs text-slate-500">
                   Selecting a non-#1 hospital logs a mandatory Dispatcher Override reason.

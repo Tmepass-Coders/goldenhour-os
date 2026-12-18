@@ -104,6 +104,9 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   let stabilizeFirstCount = 0;
   let stalenessDiversionCount = 0;
   let saturatedAllL1Count = 0;
+  let l1SafeguardOverrides = 0;
+  let legacyMisses = 0;
+  const legacyMissDrivers = new Map<string, { total: number; l1: number }>();
 
   for (let i = 0; i < draws; i++) {
     const crashLat = 13.02 + rng() * (13.27 - 13.02);
@@ -157,6 +160,27 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
     ));
     if (!nearestCapable) noCapableHospital += 1;
     if (!nearestAvailable) noAvailableCapableHospital += 1;
+
+    // Compare the former ETDC-only pick to the lowest-score tier match using the same inputs.
+    const scoreOnly = decision.scoreOnlyHospital;
+    if (!scoreOnly.capabilityMatch && nearestCapable) {
+      const bestTierMatch = decision.rankedHospitals.filter((hospital) => hospital.capabilityMatch)
+        .sort((a, b) => a.etdcMin - b.etdcMin)[0];
+      const drivers: [string, number][] = [
+        ['Longer travel', bestTierMatch.travelEtaMin - scoreOnly.travelEtaMin],
+        ['Higher ER congestion penalty', bestTierMatch.congestionPenaltyMin - scoreOnly.congestionPenaltyMin],
+        ['Higher zero-ICU penalty', bestTierMatch.zeroIcuPenaltyMin - scoreOnly.zeroIcuPenaltyMin],
+        ['Higher age penalty', bestTierMatch.stalenessPenaltyMin - scoreOnly.stalenessPenaltyMin],
+        ['Higher scheme tie-breaker', bestTierMatch.pmRahatPenaltyMin - scoreOnly.pmRahatPenaltyMin],
+      ];
+      const [driver] = drivers.sort((a, b) => b[1] - a[1])[0];
+      const group = legacyMissDrivers.get(driver) ?? { total: 0, l1: 0 };
+      group.total += 1;
+      if (needsTraumaIcu) group.l1 += 1;
+      legacyMissDrivers.set(driver, group);
+      legacyMisses += 1;
+    }
+    if (decision.l1SafeguardOverridden) l1SafeguardOverrides += 1;
 
     strategies['Closest by road distance'].push(decision.nearestHospital);
     strategies['Closest capable by road distance'].push(nearestCapable ?? decision.nearestHospital);
@@ -224,6 +248,7 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   console.log('| Benchmark metric | Simulated result |');
   console.log('| :--- | ---: |');
   console.log(`| No capable hospital (closest-capable policy fell back to closest) | ${pct(noCapableHospital)} (${noCapableHospital}/${draws}) |`);
+  console.log(`| L1 safeguard exceptions | ${pct(l1SafeguardOverrides)} (${l1SafeguardOverrides}/${draws}) |`);
   console.log(`| No available tier match (availability baseline used its fallback) | ${pct(noAvailableCapableHospital)} (${noAvailableCapableHospital}/${draws}) |`);
   console.log(`| GoldenHour OS choice changed at −50% penalty weights | ${pct(lowerWeightChanges)} (${lowerWeightChanges}/${draws}) |`);
   console.log(`| GoldenHour OS choice changed at +50% penalty weights | ${pct(higherWeightChanges)} (${higherWeightChanges}/${draws}) |`);
@@ -243,6 +268,16 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   console.log(
     `| Saturated / Degraded All-L1 Edge Case Rate | ${pct(saturatedAllL1Count)} (${saturatedAllL1Count}/${draws}) |`
   );
+
+  console.log('\n### Tier mismatches in the former score-only policy');
+  console.log('');
+  console.log(`In ${legacyMisses} runs the score-only choice was below tier despite a matching facility. Each run is grouped by its largest adverse score component at the lowest-score tier match relative to the score-only choice. Groups describe simulated score drivers.`);
+  console.log('');
+  console.log('| Largest adverse component | All misses | L1 misses |');
+  console.log('| :--- | ---: | ---: |');
+  for (const [label, group] of [...legacyMissDrivers].sort((a, b) => b[1].total - a[1].total)) {
+    console.log(`| ${label} | ${group.total} | ${group.l1} |`);
+  }
 }
 
 function main() {

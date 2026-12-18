@@ -6,7 +6,7 @@
 
 ## 1. Automated Unit Test Verification (`npm test`)
 
-Vitest covers **42 tests** in four suites.
+Vitest covers **45 tests** in five suites.
 
 | Test File / Suite | Tests | Verified Behaviors |
 | :--- | :---: | :--- |
@@ -16,6 +16,7 @@ Vitest covers **42 tests** in four suites.
 | `tests/stage2.test.ts` — Duplicate Merge, Escalation, SMS Ingest & Rate Limit | **9** | Merge within `<=300 m` & `<=10 min`; non-merge at `>300 m`, `>10 min`, or closed (`handed_over`) incidents; worst-case escalation (`L3 -> L1` and additive `L2 + L2 -> L1`); non-downgrade guarantee (`L1` never downgraded by milder caller); rural 2G SMS decode -> `HAVERSINE_FALLBACK` routing; sliding-window per-IP rate limiter & window reset. |
 | `tests/stage3.test.ts` — Staleness, Asset Downgrades, Stabilize-First, Countdown & PRNG | **11** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m CRITICAL_STALE`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) & 24x7 OT OFF (`L2 -> L3`) downgrades; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights; ER countdown anchor stability (`dispatched_at` ignoring `updated_at`); Two-Stage Stabilize-First advisory trigger & non-trigger guards; deterministic seeded PRNG (`seed=2027`). |
 | `tests/demoBenchmark.test.ts` — Guided Demo and Baseline Comparison | **3** | A single incident ID and an anchored ETA reach the mock ER packet. The closest-capable policy uses road distance and identifies when no tier match exists. |
+| `tests/routingSafeguards.test.ts` — L1 Safeguard | **3** | Inclusive operational penalty limit, warning on a threshold exception, and missing-tier fallback. |
 
 ---
 
@@ -85,29 +86,39 @@ Deterministic mulberry32 PRNG (`seed=2027`, `src/lib/seededRng.ts`) sampling 500
 | Closest by road distance | 36.0% (180/500) | 10.8% (54/500) | 15.48 min | 64.0% (320/500) | 50.12 min |
 | Closest capable by road distance | 99.8% (499/500) | 11.6% (58/500) | 22.35 min | 0.2% (1/500) | 36.88 min |
 | Closest capable and available | 99.8% (499/500) | 0.2% (1/500) | 23.37 min | 0.2% (1/500) | 33.62 min |
-| GoldenHour OS | 89.8% (449/500) | 0.4% (2/500) | 21.37 min | 10.2% (51/500) | 29.82 min |
+| GoldenHour OS | 99.6% (498/500) | 0.4% (2/500) | 24.90 min | 0.4% (2/500) | 31.46 min |
 
 The availability baseline requires a matching effective tier, ER load below 95%, and an available trauma ICU bed for L1. Its fallback is closest capable, then closest if no tier matches. Secondary-transfer risk counts effective-tier mismatches. The benchmark compares policies under assumed weights and provides simulation evidence only.
 
 | Benchmark metric | Simulated result |
 | :--- | ---: |
 | No capable hospital (closest-capable policy fell back to closest) | 0.2% (1/500) |
+| L1 safeguard exceptions | 0.2% (1/500) |
 | No available tier match (availability baseline used its fallback) | 0.4% (2/500) |
-| GoldenHour OS choice changed at −50% penalty weights | 22.0% (110/500) |
-| GoldenHour OS choice changed at +50% penalty weights | 13.0% (65/500) |
-| GoldenHour OS choice changed at either weight setting | 33.8% (169/500) |
-| Secondary Transfers Avoided | 53.8% (269/500) |
-| Simulated ETDC Saved (Mean / P50 / P90) | 20.3 min / 13.2 min / 52 min |
-| Stabilize-First Advisory Trigger Rate | 1.0% (5/500) |
-| Staleness Diversion Rate (vs Fresh Baseline) | 25.8% (129/500) |
+| GoldenHour OS choice changed at −50% penalty weights | 13.6% (68/500) |
+| GoldenHour OS choice changed at +50% penalty weights | 10.0% (50/500) |
+| GoldenHour OS choice changed at either weight setting | 23.6% (118/500) |
+| Secondary Transfers Avoided | 63.6% (318/500) |
+| Simulated ETDC Saved (Mean / P50 / P90) | 18.66 min / 13.2 min / 52 min |
+| Stabilize-First Advisory Trigger Rate | 2.8% (14/500) |
+| Staleness Diversion Rate (vs Fresh Baseline) | 25.2% (126/500) |
 | Saturated / Degraded All-L1 Edge Case Rate | 0.4% (2/500) |
 
 ---
 
 ## 6. Honest Methodological Notes
 
-1. **Structural behavior vs weight-dependent minutes:** Scaling all penalty weights by `-50% / baseline / +50%` shifts mean simulated ETDC improvement across `7.75 / 19.45 / 31.38 min`. The stronger engineering validation is **structural reliability**: **5 of 6** individual preset recommendations remain identical across the tested range. Across 500 randomized crashes, **169 of 500** GoldenHour OS decisions change at one or both ends of that range.
+1. **L1 safeguard.** When the lowest model score belongs to a lower tier, prioritize the lowest-score L1 match within the configurable operational penalty limit. The limit defaults to **45 model minutes**, taken from the existing prototype L1-to-L3 mismatch penalty as an engineering starting point. It is compared against the sum of ER congestion, zero-ICU and age penalties. Travel, the trauma mismatch penalty, and the scheme tie-breaker are excluded from that comparison. If every L1 match exceeds the limit and a lower-tier option leads on score, dispatch sees an explicit exception warning. This setting needs pilot calibration (`TODO(source)` in the weights documentation).
 2. **Scenarios 1 and 6 show `0.0 min` improvement by design:**
    * **Scenario 1 (NH-44 Hebbal, L2):** Nearest `Manipal Hospital Hebbal` and `Aster CMI Hospital` are both L1-capable PM-RAHAT Designated hospitals tied at `10.7m` ETDC; at `+50%` weights, congestion penalty pushes the choice to less-loaded `Ramaiah Memorial Hospital` (`12.4m`).
    * **Scenario 6 (Avalahalli, L3 minor fall):** Intentionally routes to nearest local L3 `PM-RAHAT Lite` clinic (`Navachethana Hospital`, `8.5m`, `0.0m` bypass) so minor injuries do not crowd tertiary trauma centers.
 3. **Clinical calibration required before live use:** All routing weights, Stabilize-First thresholds, and triage point cutoffs must be calibrated against real 108 EMS outcomes during the 30-day shadow-mode pilot before influencing real ambulance dispatch.
+
+## 7. Why the former score-only policy missed the trauma tier
+
+In 50 runs the score-only choice was below tier despite a matching facility. Each run is grouped by its largest adverse score component at the lowest-score tier match relative to the score-only choice. Groups describe simulated score drivers.
+
+| Largest adverse component | All misses | L1 misses |
+| :--- | ---: | ---: |
+| Longer travel | 49 | 49 |
+| Higher ER congestion penalty | 1 | 1 |

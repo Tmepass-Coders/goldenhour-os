@@ -378,10 +378,33 @@ export function rankHospitalsForCrash(params: {
   });
 
   const nearestHospital = byNearest[0];
-  const recommendedHospital = rankedHospitals[0];
+  const scoreOnlyHospital = rankedHospitals[0];
+  const tierMatches = rankedHospitals.filter((hospital) => hospital.capabilityMatch);
+  const operationalPenalty = (hospital: HospitalRouteEvaluation) =>
+    hospital.congestionPenaltyMin + hospital.zeroIcuPenaltyMin + hospital.stalenessPenaltyMin;
+  const needsL1Safeguard = triage.requiredTraumaLevel === 1 && !scoreOnlyHospital.capabilityMatch;
+  const eligibleL1 = needsL1Safeguard
+    ? tierMatches.find((hospital) => operationalPenalty(hospital) <= config.l1MaxOperationalPenaltyMinutes)
+    : undefined;
+  const recommendedHospital = eligibleL1 ?? scoreOnlyHospital;
+  const l1SafeguardOverridden = needsL1Safeguard && tierMatches.length > 0 && !eligibleL1;
+  let traumaTierWarning: string | null = null;
+  if (!recommendedHospital.capabilityMatch) {
+    const reason = l1SafeguardOverridden
+      ? `every simulated L1 match exceeds the ${config.l1MaxOperationalPenaltyMinutes}-minute combined ER load, ICU and status-age penalty limit`
+      : tierMatches.length === 0
+        ? `no eligible simulated L${triage.requiredTraumaLevel} match is available in the corridor`
+        : 'the model score favours a lower-tier facility';
+    traumaTierWarning = `Recommended hospital is below required trauma tier: ${reason}. Dispatcher review required.`;
+  }
+  const recommendationOrder = eligibleL1
+    ? [eligibleL1, ...rankedHospitals.filter((hospital) => hospital !== eligibleL1)]
+    : rankedHospitals;
   const etdcSavedMin = round1(nearestHospital.etdcMin - recommendedHospital.etdcMin);
   const avoidedTransfer = !nearestHospital.capabilityMatch && recommendedHospital.capabilityMatch;
-  const recommendationSummary = buildRecommendationSummary(
+  const recommendationSummary = eligibleL1
+    ? `The L1 safeguard prioritises the simulated trauma tier at ${eligibleL1.hospital.name}. Its model score is ${eligibleL1.etdcMin.toFixed(1)} min, compared with ${scoreOnlyHospital.etdcMin.toFixed(1)} min at ${scoreOnlyHospital.hospital.name}.`
+    : buildRecommendationSummary(
     nearestHospital,
     recommendedHospital,
     etdcSavedMin,
@@ -398,6 +421,7 @@ export function rankHospitalsForCrash(params: {
 
   if (
     hasImmediateLifeThreat &&
+    recommendedHospital.capabilityMatch &&
     recommendedHospital.travelEtaMin > config.stabilizeFirst.minL1TravelMinutes
   ) {
     const stage1Candidates = evaluations
@@ -439,9 +463,10 @@ export function rankHospitalsForCrash(params: {
   }
   if (!rankedHospitals.some((h) => h.capabilityMatch)) {
     warnings.push(
-      `NO_CAPABLE_HOSPITAL_IN_DATASET: No effective Level ${triage.requiredTraumaLevel} facility available; routed to highest-capability fallback.`
+      `NO_CAPABLE_HOSPITAL_IN_DATASET: No effective Level ${triage.requiredTraumaLevel} facility available in the candidate list.`
     );
   }
+  if (traumaTierWarning) warnings.push(traumaTierWarning);
   if (!matchedZone) {
     warnings.push(
       'HAVERSINE_FALLBACK_ACTIVE: Crash outside precomputed corridor anchors; using straight-line circuity estimate.'
@@ -464,7 +489,10 @@ export function rankHospitalsForCrash(params: {
     matchedZoneId: matchedZone?.id ?? null,
     nearestHospital,
     recommendedHospital,
-    rankedHospitals,
+    scoreOnlyHospital,
+    l1SafeguardOverridden,
+    traumaTierWarning,
+    rankedHospitals: recommendationOrder,
     etdcSavedMin,
     avoidedTransfer,
     recommendationSummary,

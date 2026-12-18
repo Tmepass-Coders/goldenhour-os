@@ -90,6 +90,10 @@ export const ROUTING_CONFIG: RoutingConfig = {
   // before switching to Haversine + circuity fallback.
   precomputedZoneMatchRadiusKm: 4.0,
 
+  // Prototype allowance in model minutes for ER load, ICU availability and status age
+  // combined. Start at the existing L1-to-L3 penalty for simulation; calibrate in shadow mode.
+  l1MaxOperationalPenaltyMinutes: 45,
+
   // ASSUMPTION (not clinically validated): Thresholds for Two-Stage "Stabilize-First" advisory
   // (operationalizing PM-RAHAT Lite stabilization + referral) when an immediately life-threatening
   // airway obstruction or severe uncontrolled hemorrhage occurs far (>20m) from definitive L1 care
