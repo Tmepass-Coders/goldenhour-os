@@ -82,14 +82,14 @@ This benchmark compares policies under assumed weights. Its results are simulati
 
 ## Run locally
 
-Use Node.js 20 or later.
+Use Node.js 20 or later. After installing dependencies, start the credential-free guided demo with one command.
 
 ```sh
 npm ci
-npm run dev
+npm run demo
 ```
 
-Open `http://localhost:3000/demo` for the guided demo. The landing page and guided walkthrough work without credentials.
+Open `http://localhost:3000/demo`. The landing page and guided walkthrough work without Supabase credentials.
 
 ### Enable the server-backed workspaces
 
@@ -152,3 +152,5 @@ Ask a dispatcher or ER staff member to review the mock packet for missing inform
 - Built with Next.js, React, TypeScript, Tailwind CSS, Supabase and Vitest. Maps use Leaflet and © OpenStreetMap contributors.
 - Google Gemini assisted the original development. Codex assisted the redesign and guided demo.
 - Team **asymptote** · **Chaitanya** led architecture and the core engines. **Aditya Thakur** worked on frontend UX, QA, multilingual reporting, corridor data, and the demo.
+
+The repository’s original code and documentation use the [MIT License](LICENSE).
