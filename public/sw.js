@@ -1,60 +1,65 @@
-const CACHE_NAME = 'goldenhour-os-shell-v3';
-const APP_SHELL = ['/', '/report', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'goldenhour-os-shell-v4';
+const APP_SHELL = ['/', '/report', '/manifest.json', '/icon.svg', '/images/corridor-hero.jpg'];
 const CACHEABLE_NAV_PATHS = new Set(['/', '/report']);
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
-  );
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(APP_SHELL);
+
+    // Cache the bundles referenced by each public page so the reporter can start offline.
+    const assets = new Set();
+    for (const path of CACHEABLE_NAV_PATHS) {
+      const response = await cache.match(path);
+      const html = await response.text();
+      for (const [, asset] of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) {
+        assets.add(asset);
+      }
+    }
+    await cache.addAll([...assets]);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((key) => key.startsWith('goldenhour-os-shell-') && key !== CACHE_NAME)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Never cache API mutations, auth cookies, Supabase Realtime, or authenticated /ops routes
-  if (
-    request.method !== 'GET' ||
-    url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/ops') ||
-    request.url.includes('supabase.co')
-  ) {
+  if (request.mode === 'navigate' && CACHEABLE_NAV_PATHS.has(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(url.pathname, response.clone());
+        return response;
+      } catch {
+        return (await cache.match(url.pathname)) ?? Response.error();
+      }
+    })());
     return;
   }
 
-  // Network-first for public HTML navigations ('/' and '/report' only)
-  if (request.mode === 'navigate') {
-    const canCacheNav = CACHEABLE_NAV_PATHS.has(url.pathname);
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (canCacheNav && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return res;
-        })
-        .catch(() =>
-          caches
-            .match(request)
-            .then((m) => m || caches.match('/report') || caches.match('/'))
-        )
-    );
-    return;
+  const isStaticAsset = url.pathname.startsWith('/_next/static/') ||
+    (APP_SHELL.includes(url.pathname) && !CACHEABLE_NAV_PATHS.has(url.pathname));
+  if (isStaticAsset) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
   }
-
-  // Cache-first for static assets
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request))
-  );
 });

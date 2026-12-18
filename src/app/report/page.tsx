@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -13,7 +12,9 @@ import {
   Copy,
   Languages,
   MapPin,
+  MessageSquareText,
   Moon,
+  Phone,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -21,6 +22,8 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { Brand } from '../../components/Brand';
+import './report.css';
 import { REPORT_STRINGS } from '../../lib/i18nReport';
 import { evaluateTriage } from '../../lib/triageEngine';
 import { encodeSmsPayload } from '../../lib/smsPayload';
@@ -72,7 +75,13 @@ const WIZARD_LABELS: Record<
     stepNames: [string, string, string, string, string];
     backupDrawer: string;
     summaryHeading: string;
-    headerSub: string;
+    emergency: string;
+    offlineControl: string;
+    onlineControl: string;
+    nightControl: string;
+    dayControl: string;
+    prototype: string;
+    privacy: string;
     statusSteps: Array<{ key: ScopedReceipt['incidentStatus']; label: string }>;
   }
 > = {
@@ -83,7 +92,13 @@ const WIZARD_LABELS: Record<
     stepNames: ['Awake', 'Bleeding', 'Breathing', 'Crash Type', 'Location'],
     backupDrawer: '2G SMS Backup & Offline Queue',
     summaryHeading: 'Review Before Sending',
-    headerSub: 'Zero PII • No login required',
+    emergency: 'Real emergency? Call 108',
+    offlineControl: 'Simulate offline',
+    onlineControl: 'End offline simulation',
+    nightControl: 'Turn on low-glare mode',
+    dayControl: 'Turn off low-glare mode',
+    prototype: 'Prototype · Simulated data',
+    privacy: 'No login or personal details required.',
     statusSteps: [
       { key: 'triaged', label: 'Received' },
       { key: 'dispatched', label: 'Assigned' },
@@ -98,7 +113,13 @@ const WIZARD_LABELS: Record<
     stepNames: ['ಎಚ್ಚರ', 'ರಕ್ತಸ್ರಾವ', 'ಉಸಿರಾಟ', 'ಅಪಘಾತ', 'ಸ್ಥಳ'],
     backupDrawer: '2G SMS ಬ್ಯಾಕಪ್ ಮತ್ತು ಆಫ್‌ಲೈನ್ ಕ್ಯೂ',
     summaryHeading: 'ಕಳುಹಿಸುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ',
-    headerSub: 'ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ಇಲ್ಲ • ಲಾಗಿನ್ ಇಲ್ಲ',
+    emergency: 'ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿ? 108 ಗೆ ಕರೆ ಮಾಡಿ',
+    offlineControl: 'ಆಫ್‌ಲೈನ್ ಪರೀಕ್ಷೆ ಪ್ರಾರಂಭಿಸಿ',
+    onlineControl: 'ಆಫ್‌ಲೈನ್ ಪರೀಕ್ಷೆ ಮುಗಿಸಿ',
+    nightControl: 'ಕಡಿಮೆ ಬೆಳಕಿನ ಮೋಡ್ ಆನ್ ಮಾಡಿ',
+    dayControl: 'ಕಡಿಮೆ ಬೆಳಕಿನ ಮೋಡ್ ಆಫ್ ಮಾಡಿ',
+    prototype: 'ಪ್ರೋಟೋಟೈಪ್ · ಅನುಕರಿಸಿದ ಡೇಟಾ',
+    privacy: 'ಲಾಗಿನ್ ಅಥವಾ ವೈಯಕ್ತಿಕ ವಿವರಗಳ ಅಗತ್ಯವಿಲ್ಲ.',
     statusSteps: [
       { key: 'triaged', label: 'ಸ್ವೀಕೃತ' },
       { key: 'dispatched', label: 'ನಿಗದಿತ' },
@@ -113,7 +134,13 @@ const WIZARD_LABELS: Record<
     stepNames: ['होश', 'रक्तस्राव', 'सांस', 'दुर्घटना', 'स्थान'],
     backupDrawer: '2G SMS बैकअप और ऑफ़लाइन कतार',
     summaryHeading: 'भेजने से पहले जांचें',
-    headerSub: 'कोई निजी डेटा नहीं • लॉगिन नहीं',
+    emergency: 'वास्तविक आपातकाल? 108 पर कॉल करें',
+    offlineControl: 'ऑफ़लाइन परीक्षण शुरू करें',
+    onlineControl: 'ऑफ़लाइन परीक्षण बंद करें',
+    nightControl: 'कम रोशनी वाला मोड चालू करें',
+    dayControl: 'कम रोशनी वाला मोड बंद करें',
+    prototype: 'प्रोटोटाइप · सिम्युलेटेड डेटा',
+    privacy: 'लॉगिन या निजी जानकारी की ज़रूरत नहीं है।',
     statusSteps: [
       { key: 'triaged', label: 'प्राप्त' },
       { key: 'dispatched', label: 'निर्धारित' },
@@ -128,7 +155,15 @@ export default function PublicReporterPage() {
   const t = REPORT_STRINGS[lang];
   const w = WIZARD_LABELS[lang];
 
-  const [step, setStep] = useState<number>(1);
+  const [step, setStep] = useState(1);
+  const previousStep = useRef(step);
+  const questionPanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      previousStep.current = step;
+      questionPanel.current?.querySelector<HTMLElement>('.gh-report-question')?.focus();
+    }
+  }, [step]);
   const [avpu, setAvpu] = useState<AvpuState>('A');
   const [bleeding, setBleeding] = useState<BleedingState>('NONE');
   const [airway, setAirway] = useState<AirwayState>('CLEAR');
@@ -143,6 +178,7 @@ export default function PublicReporterPage() {
   const [nightMode, setNightMode] = useState(false);
   const [pendingQueue, setPendingQueue] = useState<QueuedIncidentItem[]>([]);
   const [flushingQueue, setFlushingQueue] = useState(false);
+  const flushingQueueRef = useRef(false);
   const [backupOpen, setBackupOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -154,6 +190,10 @@ export default function PublicReporterPage() {
 
   const offlineQueue = useMemo(() => new OfflineIncidentQueue(), []);
   const isOfflineEffective = browserOffline || simulatedOffline;
+
+  useEffect(() => {
+    if (isOfflineEffective || pendingQueue.length > 0) setBackupOpen(true);
+  }, [isOfflineEffective, pendingQueue.length]);
 
   const triageInput: TriageInput = useMemo(
     () => ({ avpu, bleeding, airway, mechanism }),
@@ -217,7 +257,8 @@ export default function PublicReporterPage() {
   }, [activeReceipt, isOfflineEffective, saveReceiptLocally]);
 
   const flushOfflineQueue = useCallback(async () => {
-    if (isOfflineEffective) return;
+    if (isOfflineEffective || !navigator.onLine || flushingQueueRef.current) return;
+    flushingQueueRef.current = true;
     setFlushingQueue(true);
     try {
       await offlineQueue.flush(async (item) => {
@@ -244,6 +285,7 @@ export default function PublicReporterPage() {
         }
       });
     } finally {
+      flushingQueueRef.current = false;
       refreshQueueState();
       setFlushingQueue(false);
     }
@@ -270,17 +312,20 @@ export default function PublicReporterPage() {
 
     setBrowserOffline(!navigator.onLine);
     const onOffline = () => setBrowserOffline(true);
-    const onOnline = () => {
-      setBrowserOffline(false);
-      flushOfflineQueue();
-    };
+    const onOnline = () => setBrowserOffline(false);
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     return () => {
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
     };
-  }, [flushOfflineQueue, refreshQueueState]);
+  }, [refreshQueueState]);
+
+  useEffect(() => {
+    if (!isOfflineEffective && offlineQueue.getPending().length > 0) {
+      void flushOfflineQueue();
+    }
+  }, [flushOfflineQueue, isOfflineEffective, offlineQueue]);
 
   function handleUseGps() {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -373,7 +418,7 @@ export default function PublicReporterPage() {
       offlineQueue.enqueue(offlinePayload);
       refreshQueueState();
       setBackupOpen(true);
-      setFeedback({ type: 'ok', text: t.offlineBannerBody });
+      setFeedback({ type: 'ok', text: t.offlineSaved });
       return;
     }
 
@@ -405,7 +450,7 @@ export default function PublicReporterPage() {
         offlineQueue.enqueue(offlinePayload);
         refreshQueueState();
         setBackupOpen(true);
-        setFeedback({ type: 'err', text: t.offlineBannerBody });
+        setFeedback({ type: 'ok', text: t.offlineSaved });
       } else {
         setFeedback({
           type: 'err',
@@ -435,762 +480,583 @@ export default function PublicReporterPage() {
     : 0;
 
   return (
-    <div
-      className={`min-h-screen transition-colors ${
-        nightMode ? 'bg-[#0B1120] text-[#F8FAFC]' : 'bg-[#F8FAFC] text-[#0F172A]'
-      }`}
-    >
-      {/* Compact Sticky Header */}
-      <header
-        className={`sticky top-0 z-30 border-b ${
-          nightMode
-            ? 'border-slate-800 bg-[#0F172A]'
-            : 'border-slate-200 bg-white'
-        }`}
-      >
-        <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-red-700 text-white">
-              <Activity className="h-4 w-4" />
+    <div className="gh-reporter" data-night={nightMode} lang={lang}>
+      <header className="gh-ops-top">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <Brand />
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Language" className="gh-language">
+              <Languages size={16} aria-hidden="true" />
+              {([
+                ['en', 'EN', 'English'],
+                ['kn', 'ಕನ್ನಡ', 'ಕನ್ನಡ'],
+                ['hi', 'हिन्दी', 'हिन्दी'],
+              ] as const).map(([code, label, name]) => (
+                <button
+                  key={code}
+                  type="button"
+                  lang={code}
+                  aria-label={name}
+                  aria-pressed={lang === code}
+                  onClick={() => setLang(code)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <div>
-              <h1
-                className={`text-sm font-bold ${
-                  nightMode ? 'text-slate-50' : 'text-slate-950'
-                }`}
-              >
-                {t.appTitle}
-              </h1>
-              <p className={`text-xs ${nightMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                {w.headerSub}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <div
-              role="group"
-              aria-label="Language Switcher"
-              className={`inline-flex items-center rounded-md border p-0.5 text-xs font-bold ${
-                nightMode
-                  ? 'border-slate-700 bg-slate-900'
-                  : 'border-slate-200 bg-slate-100'
-              }`}
-            >
-              <Languages className="mx-1 h-3.5 w-3.5 text-slate-400" />
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`rounded px-2 py-1 transition-colors ${
-                  lang === 'en'
-                    ? nightMode
-                      ? 'bg-slate-100 text-slate-950'
-                      : 'bg-slate-900 text-white'
-                    : nightMode
-                      ? 'text-slate-300 hover:text-white'
-                      : 'text-slate-700 hover:text-slate-950'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('kn')}
-                className={`rounded px-2 py-1 transition-colors ${
-                  lang === 'kn'
-                    ? nightMode
-                      ? 'bg-slate-100 text-slate-950'
-                      : 'bg-slate-900 text-white'
-                    : nightMode
-                      ? 'text-slate-300 hover:text-white'
-                      : 'text-slate-700 hover:text-slate-950'
-                }`}
-              >
-                ಕನ್ನಡ
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('hi')}
-                className={`rounded px-2 py-1 transition-colors ${
-                  lang === 'hi'
-                    ? nightMode
-                      ? 'bg-slate-100 text-slate-950'
-                      : 'bg-slate-900 text-white'
-                    : nightMode
-                      ? 'text-slate-300 hover:text-white'
-                      : 'text-slate-700 hover:text-slate-950'
-                }`}
-              >
-                हिन्दी
-              </button>
-            </div>
-
             <button
               type="button"
-              aria-label={nightMode ? 'Switch to Daytime Mode' : 'Switch to Night Low-Glare Mode'}
-              title={nightMode ? 'Daytime Mode' : 'Night / Low-Glare Mode'}
+              className="gh-button gh-button-dark gh-report-icon"
+              aria-label={nightMode ? w.dayControl : w.nightControl}
+              aria-pressed={nightMode}
+              title={nightMode ? w.dayControl : w.nightControl}
               onClick={() => setNightMode((n) => !n)}
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
-                nightMode
-                  ? 'border-amber-500/50 bg-slate-800 text-amber-300'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
             >
-              {nightMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{nightMode ? 'Day' : 'Night'}</span>
+              {nightMode ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
             </button>
-
-            <button
-              type="button"
-              aria-label={isOfflineEffective ? t.toggleOfflineSim : t.toggleOfflineOnline}
-              onClick={() => {
-                const next = !simulatedOffline;
-                setSimulatedOffline(next);
-                if (next) setBackupOpen(true);
-                if (!next && !browserOffline) {
-                  setTimeout(() => flushOfflineQueue(), 120);
-                }
-              }}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                isOfflineEffective
-                  ? 'border-red-300 bg-red-50 text-red-900'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              }`}
-            >
-              {isOfflineEffective ? (
-                <WifiOff className="h-3.5 w-3.5" />
-              ) : (
-                <Wifi className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">
-                {isOfflineEffective ? t.toggleOfflineSim : t.toggleOfflineOnline}
-              </span>
-            </button>
-
-            <Link
-              href="/"
-              aria-label={t.homeLink}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t.homeLink}</span>
+            <Link href="/" aria-label={t.homeLink} title={t.homeLink} className="gh-button gh-button-dark gh-report-icon">
+              <ArrowLeft size={17} aria-hidden="true" />
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
-        {/* Offline Banner */}
-        {isOfflineEffective && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-950">
-            <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-            <div>
-              <p className="font-bold">{t.offlineBannerTitle}</p>
-              <p className="mt-0.5 text-red-900/90">{t.offlineBannerBody}</p>
-            </div>
+      <main className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 sm:pt-10">
+        <div className="gh-report-heading">
+          <div>
+            <p className="gh-report-tag">{w.prototype}</p>
+            <h1 className="gh-page-title">{t.appTitle}</h1>
+            <p className="mt-2 flex items-center gap-2 text-sm text-[var(--gh-muted)]">
+              <ShieldCheck size={16} className="shrink-0" aria-hidden="true" /> {w.privacy}
+            </p>
           </div>
-        )}
-
-        {/* VIEW A: PRIVATE SCOPED RECEIPT SCREEN (Clean, focused post-submit view) */}
-        {activeReceipt ? (
-          <section className="space-y-5 rounded-xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
+          <a href="tel:108" className="gh-emergency-call">
+            <Phone size={17} aria-hidden="true" /> {w.emergency}
+          </a>
+        </div>
+        <div className="gh-report-grid">
+          <div className="min-w-0 space-y-4">
+            {/* Offline Banner */}
+            {isOfflineEffective && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-950">
+                <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
                 <div>
-                  <h2 className="text-base font-bold text-slate-950">{t.receiptTitle}</h2>
-                  <p className="font-mono text-sm text-slate-500">
-                    {t.receiptReportCode}:{' '}
-                    <strong className="text-slate-900">{activeReceipt.reportCode}</strong>
-                  </p>
+                  <p className="font-bold">{t.offlineBannerTitle}</p>
+                  <p className="mt-0.5 text-red-900/90">{t.offlineBannerBody}</p>
                 </div>
               </div>
-
-              <button
-                type="button"
-                disabled={refreshingReceipt || isOfflineEffective}
-                onClick={handleRefreshReceipt}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${refreshingReceipt ? 'animate-spin' : ''}`} />
-                {t.receiptRefreshBtn}
-              </button>
-            </div>
-
-            {/* Live Dispatch Progress Stepper */}
-            <div>
-              <p className="text-sm font-semibold text-slate-500">{t.receiptStatus}</p>
-              <p className="mt-1 text-sm font-bold text-emerald-900">
-                {t.statusLabels[activeReceipt.incidentStatus]}
-              </p>
-              <ol className="mt-3 grid grid-cols-4 gap-2">
-                {w.statusSteps.map((st, idx) => {
-                  const done = idx <= currentStatusIndex;
-                  return (
-                    <li key={st.key} className="space-y-1.5">
-                      <div
-                        className={`h-2 rounded-full ${done ? 'bg-emerald-600' : 'bg-slate-200'}`}
-                      />
-                      <span
-                        className={`block text-xs font-semibold ${
-                          done ? 'text-slate-900' : 'text-slate-400'
-                        }`}
-                      >
-                        {st.label}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-
-            {(activeReceipt.mergedIntoExisting || activeReceipt.triggeredEscalation) && (
-              <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-950">
-                {activeReceipt.mergedIntoExisting && (
-                  <p>
-                    • {t.receiptMergedNote} ({activeReceipt.reportCount} scene reports combined)
-                  </p>
-                )}
-                {activeReceipt.triggeredEscalation && <p>• {t.receiptEscalatedNote}</p>}
-              </div>
             )}
 
-            {/* Basic Non-Diagnostic Scene Safety Guidance */}
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
-                {t.safetyTitle}
-              </h3>
-              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-slate-700">
-                {t.safetyTips.map((tip) => (
-                  <li key={tip}>• {tip}</li>
-                ))}
-              </ul>
-            </div>
+            {/* VIEW A: PRIVATE SCOPED RECEIPT SCREEN (Clean, focused post-submit view) */}
+            {activeReceipt ? (
+              <section className="gh-panel space-y-5 p-4 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                      <CheckCircle2 className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h2 className="gh-report-question">{t.receiptTitle}</h2>
+                      <p className="font-mono text-sm text-slate-500">
+                        {t.receiptReportCode}:{' '}
+                        <strong className="text-slate-900">{activeReceipt.reportCode}</strong>
+                      </p>
+                    </div>
+                  </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-              <p className="max-w-sm text-xs text-slate-500">{t.receiptPrivacyNote}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveReceipt(null);
-                  setStep(1);
-                  try {
-                    window.localStorage.removeItem(RECEIPT_STORAGE_KEY);
-                  } catch {
-                    // ignore
-                  }
-                }}
-                className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
-              >
-                {t.receiptNewReportBtn}
-              </button>
-            </div>
-          </section>
-        ) : (
-          /* VIEW B: ONE-QUESTION-PER-STEP MOBILE WIZARD */
-          <section
-            className={`rounded-lg border p-5 sm:p-6 ${
-              nightMode
-                ? 'border-slate-800 bg-[#111827] text-slate-100'
-                : 'border-slate-200 bg-white text-slate-950'
-            }`}
-          >
-            {/* Step Progress Indicator */}
-            <div className="mb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span
-                  className={`whitespace-nowrap font-mono font-bold tabular-nums ${
-                    nightMode ? 'text-slate-100' : 'text-slate-900'
-                  }`}
-                >
-                  {w.stepOf(step)}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 font-medium ${
-                    nightMode ? 'text-emerald-400' : 'text-emerald-800'
-                  }`}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  No name, phone, or photo collected
-                </span>
-              </div>
-
-              <div className="mt-2.5 grid grid-cols-5 gap-1.5">
-                {w.stepNames.map((label, idx) => {
-                  const sNum = idx + 1;
-                  const active = sNum === step;
-                  const complete = sNum < step;
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => setStep(sNum)}
-                      className="group text-left"
-                    >
-                      <div
-                        className={`h-2 rounded-full transition-colors ${
-                          active
-                            ? 'bg-red-700'
-                            : complete
-                              ? 'bg-slate-900'
-                              : 'bg-slate-200 group-hover:bg-slate-300'
-                        }`}
-                      />
-                      <span
-                        className={`mt-1 block truncate text-xs font-semibold ${
-                          active ? 'text-red-800' : complete ? 'text-slate-800' : 'text-slate-400'
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* STEP 1: Consciousness (AVPU) */}
-            {step === 1 && (
-              <fieldset className="space-y-3">
-                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step1Title}</legend>
-                <p className={`text-sm ${nightMode ? 'text-slate-300' : 'text-slate-600'}`}>{t.step1Hint}</p>
-                <div className="grid gap-2.5 pt-1">
-                  {(['A', 'V', 'P', 'U'] as AvpuState[]).map((val) => {
-                    const opt = t.avpuOptions[val];
-                    const severe = val === 'P' || val === 'U';
-                    const selected = avpu === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => {
-                          setAvpu(val);
-                          setStep(2);
-                        }}
-                        className={`flex min-h-[68px] w-full items-center justify-between rounded-xl border-2 px-4 py-3.5 text-left transition-colors ${
-                          selected
-                            ? severe
-                              ? 'border-red-700 bg-red-700 text-white'
-                              : 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div>
-                          <div className="text-sm font-bold sm:text-base">{opt.title}</div>
-                          <div
-                            className={`mt-0.5 text-sm ${
-                              selected ? 'text-white/85' : 'text-slate-600'
-                            }`}
-                          >
-                            {opt.desc}
-                          </div>
-                        </div>
-                        <ArrowRight
-                          className={`h-4 w-4 shrink-0 ${
-                            selected ? 'text-white' : 'text-slate-400'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            )}
-
-            {/* STEP 2: Bleeding */}
-            {step === 2 && (
-              <fieldset className="space-y-3">
-                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step2Title}</legend>
-                <div className="grid gap-2.5 pt-1">
-                  {(['NONE', 'CONTROLLED', 'SEVERE_UNCONTROLLED'] as BleedingState[]).map((val) => {
-                    const opt = t.bleedingOptions[val];
-                    const selected = bleeding === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => {
-                          setBleeding(val);
-                          setStep(3);
-                        }}
-                        className={`flex min-h-[68px] w-full items-center justify-between rounded-xl border-2 px-4 py-3.5 text-left transition-colors ${
-                          selected
-                            ? val === 'SEVERE_UNCONTROLLED'
-                              ? 'border-red-700 bg-red-700 text-white'
-                              : 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div>
-                          <div className="text-sm font-bold sm:text-base">{opt.title}</div>
-                          <div
-                            className={`mt-0.5 text-sm ${
-                              selected ? 'text-white/85' : 'text-slate-600'
-                            }`}
-                          >
-                            {opt.desc}
-                          </div>
-                        </div>
-                        <ArrowRight
-                          className={`h-4 w-4 shrink-0 ${
-                            selected ? 'text-white' : 'text-slate-400'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            )}
-
-            {/* STEP 3: Breathing / Airway */}
-            {step === 3 && (
-              <fieldset className="space-y-3">
-                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step3Title}</legend>
-                <div className="grid gap-2.5 pt-1">
-                  {(['CLEAR', 'COMPROMISED', 'OBSTRUCTED'] as AirwayState[]).map((val) => {
-                    const opt = t.airwayOptions[val];
-                    const selected = airway === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => {
-                          setAirway(val);
-                          setStep(4);
-                        }}
-                        className={`flex min-h-[68px] w-full items-center justify-between rounded-xl border-2 px-4 py-3.5 text-left transition-colors ${
-                          selected
-                            ? val !== 'CLEAR'
-                              ? 'border-red-700 bg-red-700 text-white'
-                              : 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div>
-                          <div className="text-sm font-bold sm:text-base">{opt.title}</div>
-                          <div
-                            className={`mt-0.5 text-sm ${
-                              selected ? 'text-white/85' : 'text-slate-600'
-                            }`}
-                          >
-                            {opt.desc}
-                          </div>
-                        </div>
-                        <ArrowRight
-                          className={`h-4 w-4 shrink-0 ${
-                            selected ? 'text-white' : 'text-slate-400'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            )}
-
-            {/* STEP 4: Crash Mechanism */}
-            {step === 4 && (
-              <fieldset className="space-y-3">
-                <legend className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step4Title}</legend>
-                <div className="grid gap-2.5 pt-1">
-                  {(
-                    [
-                      'LOW_SPEED_FALL',
-                      'TWO_WHEELER_MODERATE',
-                      'HIGH_SPEED_COLLISION',
-                      'PEDESTRIAN_STRUCK',
-                      'EJECTION_OR_ROLLOVER',
-                    ] as CrashMechanism[]
-                  ).map((val) => {
-                    const selected = mechanism === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => {
-                          setMechanism(val);
-                          setStep(5);
-                        }}
-                        className={`flex min-h-[58px] w-full items-center justify-between rounded-xl border-2 px-4 py-3 text-left text-sm font-bold transition-colors ${
-                          selected
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-950 hover:border-slate-400 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{t.mechanismOptions[val]}</span>
-                        <ArrowRight
-                          className={`h-4 w-4 shrink-0 ${
-                            selected ? 'text-white' : 'text-slate-400'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            )}
-
-            {/* STEP 5: Crash Location & Submit */}
-            {step === 5 && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className={`text-lg font-bold ${nightMode ? 'text-slate-50' : 'text-slate-950'}`}>{t.step5Title}</h2>
                   <button
                     type="button"
-                    onClick={handleUseGps}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50"
+                    disabled={refreshingReceipt || isOfflineEffective}
+                    onClick={handleRefreshReceipt}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
                   >
-                    <MapPin className="h-3.5 w-3.5 text-red-700" /> {t.useGpsBtn}
+                    <RefreshCw className={`h-3.5 w-3.5 ${refreshingReceipt ? 'animate-spin' : ''}`} />
+                    {t.receiptRefreshBtn}
                   </button>
                 </div>
 
-                {/* Quick-Tap Corridor Landmarks */}
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {CORRIDOR_LANDMARKS.map((lm) => {
-                    const active = crashLat === lm.lat && crashLng === lm.lng;
-                    return (
-                      <button
-                        key={lm.label}
-                        type="button"
-                        onClick={() => {
-                          setCrashLat(lm.lat);
-                          setCrashLng(lm.lng);
-                          setLocationLabel(lm.label);
-                        }}
-                        className={`rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
-                          active
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-400'
-                        }`}
-                      >
-                        {lm.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                {feedback && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{feedback.text}</p>}
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="pub-location-text"
-                      className="mb-1 block text-sm font-semibold text-slate-700"
-                    >
-                      {t.locationPlaceholder}
-                    </label>
-                    <input
-                      id="pub-location-text"
-                      type="text"
-                      value={locationLabel}
-                      onChange={(e) => setLocationLabel(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="pub-traffic"
-                      className="mb-1 block text-sm font-semibold text-slate-700"
-                    >
-                      {t.trafficLabel}
-                    </label>
-                    <select
-                      id="pub-traffic"
-                      value={trafficRegime}
-                      onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950"
-                    >
-                      {(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION'] as TrafficRegime[]).map(
-                        (tr) => (
-                          <option key={tr} value={tr}>
-                            {t.trafficOptions[tr]}
-                          </option>
-                        )
-                      )}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Compact Pre-Send Summary Strip */}
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-slate-800">{w.summaryHeading}</span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${levelPillStyle}`}
-                    >
-                      {triagePreview.level} • Score {triagePreview.score}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-slate-600">
-                    {t.avpuOptions[avpu].title} • {t.bleedingOptions[bleeding].title} •{' '}
-                    {t.airwayOptions[airway].title} • {t.mechanismOptions[mechanism]}
+                {/* Live Dispatch Progress Stepper */}
+                <div>
+                  <p className="text-sm font-semibold text-slate-500">{t.receiptStatus}</p>
+                  <p className="mt-1 text-sm font-bold text-emerald-900">
+                    {t.statusLabels[activeReceipt.incidentStatus]}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-slate-500">
-                    GPS: {crashLat.toFixed(4)}, {crashLng.toFixed(4)}
-                  </p>
+                  <ol className="mt-3 grid grid-cols-4 gap-2">
+                    {w.statusSteps.map((st, idx) => {
+                      const done = idx <= currentStatusIndex;
+                      return (
+                        <li key={st.key} className="space-y-1.5">
+                          <div
+                            className={`h-2 rounded-full ${done ? 'bg-emerald-600' : 'bg-slate-200'}`}
+                          />
+                          <span
+                            className={`block text-xs font-semibold ${
+                              done ? 'text-slate-900' : 'text-slate-400'
+                            }`}
+                          >
+                            {st.label}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
                 </div>
 
-                {feedback && (
-                  <div
-                    className={`rounded-lg border px-3 py-2.5 text-sm font-semibold ${
-                      feedback.type === 'ok'
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                        : 'border-red-300 bg-red-50 text-red-950'
-                    }`}
-                  >
-                    {feedback.text}
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleSubmit}
-                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-3.5 text-sm font-bold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
-                >
-                  <Send className="h-4 w-4" />
-                  {submitting
-                    ? t.submittingBtn
-                    : isOfflineEffective
-                      ? t.submitOfflineBtn
-                      : t.submitOnlineBtn}
-                </button>
-              </div>
-            )}
-
-            {/* Wizard Navigation Footer */}
-            <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                disabled={step === 1}
-                onClick={() => setStep((s) => Math.max(1, s - 1))}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" /> {w.back}
-              </button>
-
-              {step < TOTAL_STEPS && (
-                <button
-                  type="button"
-                  onClick={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
-                >
-                  {w.next} <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* Collapsible 2G SMS Backup & Offline Queue Drawer (Auto-expanded when offline or queued) */}
-        <section
-          className={`rounded-lg border ${
-            nightMode
-              ? 'border-slate-800 bg-[#111827] text-slate-100'
-              : 'border-slate-200 bg-white text-slate-950'
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setBackupOpen((o) => !o)}
-            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`text-sm font-bold ${nightMode ? 'text-slate-100' : 'text-slate-900'}`}>{w.backupDrawer}</span>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">
-                {displayedSmsString.length}/160 chars
-              </span>
-              {pendingQueue.length > 0 && (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-xs font-bold text-amber-900">
-                  {pendingQueue.length} queued
-                </span>
-              )}
-            </div>
-            {backupOpen || isOfflineEffective || pendingQueue.length > 0 ? (
-              <ChevronUp className="h-4 w-4 text-slate-500" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-slate-500" />
-            )}
-          </button>
-
-          {(backupOpen || isOfflineEffective || pendingQueue.length > 0) && (
-            <div className="space-y-4 border-t border-slate-100 px-4 py-4">
-              <div>
-                <p className="text-sm text-slate-600">{t.smsSubtitle}</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <code className="block flex-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-sm text-slate-900">
-                    {displayedSmsString}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => handleCopySms(displayedSmsString)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
-                  >
-                    {copied ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-700" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
+                {(activeReceipt.mergedIntoExisting || activeReceipt.triggeredEscalation) && (
+                  <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-950">
+                    {activeReceipt.mergedIntoExisting && (
+                      <p>
+                        • {t.receiptMergedNote} ({activeReceipt.reportCount} scene reports combined)
+                      </p>
                     )}
-                    {copied ? t.copiedBtn : t.copyBtn}
-                  </button>
-                </div>
-              </div>
+                    {activeReceipt.triggeredEscalation && <p>• {t.receiptEscalatedNote}</p>}
+                  </div>
+                )}
 
-              <div className="border-t border-slate-100 pt-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-slate-800">
-                    {t.queueTitle} ({pendingQueue.length})
-                  </span>
-                  <button
-                    type="button"
-                    disabled={flushingQueue || pendingQueue.length === 0 || isOfflineEffective}
-                    onClick={flushOfflineQueue}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`} />
-                    {flushingQueue ? t.syncingBtn : t.syncNowBtn}
-                  </button>
-                </div>
-
-                {pendingQueue.length === 0 ? (
-                  <p className="mt-1.5 text-sm text-slate-500">{t.queueEmpty}</p>
-                ) : (
-                  <ul className="mt-2 space-y-2">
-                    {pendingQueue.map((item) => (
-                      <li
-                        key={item.payload.clientOfflineId}
-                        className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-sm"
-                      >
-                        <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
-                          <span>{item.payload.locationLabel}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopySms(item.payload.smsPayload)}
-                            className="rounded border border-amber-600 bg-white px-2 py-0.5 font-mono text-xs font-bold text-amber-900"
-                          >
-                            {t.copyBtn}
-                          </button>
-                        </div>
-                        <code className="mt-1 block truncate font-mono text-xs text-slate-600">
-                          {item.payload.smsPayload}
-                        </code>
-                      </li>
+                {/* Basic Non-Diagnostic Scene Safety Guidance */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">
+                    {t.safetyTitle}
+                  </h3>
+                  <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-slate-700">
+                    {t.safetyTips.map((tip) => (
+                      <li key={tip}>• {tip}</li>
                     ))}
                   </ul>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
+                </div>
 
-        <p className="px-1 text-center text-xs text-slate-400">
-          {lang === 'en'
-            ? 'Hackathon prototype • Hospital statuses are SIMULATED • Dial 108 in real emergencies.'
-            : lang === 'kn'
-              ? 'ಹ್ಯಾಕಥಾನ್ ಪ್ರೋಟೋಟೈಪ್ • ಆಸ್ಪತ್ರೆ ಸ್ಥಿತಿಗಳು SIMULATED • ನಿಜವಾದ ತುರ್ತು ಪರಿಸ್ಥಿತಿಯಲ್ಲಿ 108 ಗೆ ಕರೆ ಮಾಡಿ.'
-              : 'हैकथॉन प्रोटोटाइप • अस्पताल की स्थिति SIMULATED है • वास्तविक आपातकाल में 108 डायल करें।'}
-        </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <p className="max-w-sm text-xs text-slate-500">{t.receiptPrivacyNote}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveReceipt(null);
+                      setStep(1);
+                      try {
+                        window.localStorage.removeItem(RECEIPT_STORAGE_KEY);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="rounded-lg border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
+                  >
+                    {t.receiptNewReportBtn}
+                  </button>
+                </div>
+              </section>
+            ) : (
+              /* VIEW B: ONE-QUESTION-PER-STEP MOBILE WIZARD */
+              <section ref={questionPanel} className="gh-panel gh-question-panel p-4 sm:p-6">
+                <nav aria-label={w.stepOf(step)} className="gh-report-progress">
+                  <p>{w.stepOf(step)}</p>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {w.stepNames.map((label, idx) => {
+                      const stepNumber = idx + 1;
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-current={stepNumber === step ? 'step' : undefined}
+                          onClick={() => setStep(stepNumber)}
+                          data-complete={stepNumber < step}
+                        >
+                          <span aria-hidden="true" />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </nav>
+
+                {/* STEP 1: Consciousness (AVPU) */}
+                {step === 1 && (
+                  <fieldset className="space-y-3">
+                    <legend tabIndex={-1} className="gh-report-question">{t.step1Title}</legend>
+                    <p className="text-sm text-[var(--gh-muted)]">{t.step1Hint}</p>
+                    <div className="grid gap-2.5 pt-1">
+                      {(['A', 'V', 'P', 'U'] as AvpuState[]).map((val) => {
+                        const opt = t.avpuOptions[val];
+                        const severe = val === 'P' || val === 'U';
+                        const selected = avpu === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              setAvpu(val);
+                              setStep(2);
+                            }}
+                            className="gh-report-option"
+                            aria-pressed={selected}
+                            data-severe={severe}
+                          >
+                            <div>
+                              <div className="text-sm font-bold sm:text-base">{opt.title}</div>
+                              <div className="gh-option-details">{opt.desc}</div>
+                            </div>
+                            <ArrowRight size={16} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+
+                {/* STEP 2: Bleeding */}
+                {step === 2 && (
+                  <fieldset className="space-y-3">
+                    <legend tabIndex={-1} className="gh-report-question">{t.step2Title}</legend>
+                    <div className="grid gap-2.5 pt-1">
+                      {(['NONE', 'CONTROLLED', 'SEVERE_UNCONTROLLED'] as BleedingState[]).map((val) => {
+                        const opt = t.bleedingOptions[val];
+                        const selected = bleeding === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              setBleeding(val);
+                              setStep(3);
+                            }}
+                            className="gh-report-option"
+                            aria-pressed={selected}
+                            data-severe={val === 'SEVERE_UNCONTROLLED'}
+                          >
+                            <div>
+                              <div className="text-sm font-bold sm:text-base">{opt.title}</div>
+                              <div className="gh-option-details">{opt.desc}</div>
+                            </div>
+                            <ArrowRight size={16} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+
+                {/* STEP 3: Breathing / Airway */}
+                {step === 3 && (
+                  <fieldset className="space-y-3">
+                    <legend tabIndex={-1} className="gh-report-question">{t.step3Title}</legend>
+                    <div className="grid gap-2.5 pt-1">
+                      {(['CLEAR', 'COMPROMISED', 'OBSTRUCTED'] as AirwayState[]).map((val) => {
+                        const opt = t.airwayOptions[val];
+                        const selected = airway === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              setAirway(val);
+                              setStep(4);
+                            }}
+                            className="gh-report-option"
+                            aria-pressed={selected}
+                            data-severe={val !== 'CLEAR'}
+                          >
+                            <div>
+                              <div className="text-sm font-bold sm:text-base">{opt.title}</div>
+                              <div className="gh-option-details">{opt.desc}</div>
+                            </div>
+                            <ArrowRight size={16} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+
+                {/* STEP 4: Crash Mechanism */}
+                {step === 4 && (
+                  <fieldset className="space-y-3">
+                    <legend tabIndex={-1} className="gh-report-question">{t.step4Title}</legend>
+                    <div className="grid gap-2.5 pt-1">
+                      {(
+                        [
+                          'LOW_SPEED_FALL',
+                          'TWO_WHEELER_MODERATE',
+                          'HIGH_SPEED_COLLISION',
+                          'PEDESTRIAN_STRUCK',
+                          'EJECTION_OR_ROLLOVER',
+                        ] as CrashMechanism[]
+                      ).map((val) => {
+                        const selected = mechanism === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => {
+                              setMechanism(val);
+                              setStep(5);
+                            }}
+                            className="gh-report-option"
+                            aria-pressed={selected}
+                          >
+                            <span>{t.mechanismOptions[val]}</span>
+                            <ArrowRight size={16} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+
+                {/* STEP 5: Crash Location & Submit */}
+                {step === 5 && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 tabIndex={-1} className="gh-report-question">{t.step5Title}</h2>
+                      <button
+                        type="button"
+                        onClick={handleUseGps}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-50"
+                      >
+                        <MapPin className="h-3.5 w-3.5 text-red-700" /> {t.useGpsBtn}
+                      </button>
+                    </div>
+
+                    {/* Quick-Tap Corridor Landmarks */}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {CORRIDOR_LANDMARKS.map((lm) => {
+                        const active = crashLat === lm.lat && crashLng === lm.lng;
+                        return (
+                          <button
+                            key={lm.label}
+                            type="button"
+                            onClick={() => {
+                              setCrashLat(lm.lat);
+                              setCrashLng(lm.lng);
+                              setLocationLabel(lm.label);
+                            }}
+                            className="gh-report-option gh-landmark"
+                            aria-pressed={active}
+                          >
+                            {lm.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="pub-location-text"
+                          className="mb-1 block text-sm font-semibold text-slate-700"
+                        >
+                          {t.locationPlaceholder}
+                        </label>
+                        <input
+                          id="pub-location-text"
+                          type="text"
+                          value={locationLabel}
+                          onChange={(e) => setLocationLabel(e.target.value)}
+                          className="gh-field text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="pub-traffic"
+                          className="mb-1 block text-sm font-semibold text-slate-700"
+                        >
+                          {t.trafficLabel}
+                        </label>
+                        <select
+                          id="pub-traffic"
+                          value={trafficRegime}
+                          onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
+                          className="gh-field text-sm"
+                        >
+                          {(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION'] as TrafficRegime[]).map(
+                            (tr) => (
+                              <option key={tr} value={tr}>
+                                {t.trafficOptions[tr]}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Compact Pre-Send Summary Strip */}
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-800">{w.summaryHeading}</span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${levelPillStyle}`}
+                        >
+                          {triagePreview.level} • Score {triagePreview.score}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-slate-600">
+                        {t.avpuOptions[avpu].title} • {t.bleedingOptions[bleeding].title} •{' '}
+                        {t.airwayOptions[airway].title} • {t.mechanismOptions[mechanism]}
+                      </p>
+                      <p className="mt-1 font-mono text-xs text-slate-500">
+                        GPS: {crashLat.toFixed(4)}, {crashLng.toFixed(4)}
+                      </p>
+                    </div>
+
+                    {feedback && (
+                      <div
+                        className={`rounded-lg border px-3 py-2.5 text-sm font-semibold ${
+                          feedback.type === 'ok'
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                            : 'border-red-300 bg-red-50 text-red-950'
+                        }`}
+                      >
+                        {feedback.text}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={submitting || flushingQueue}
+                      onClick={handleSubmit}
+                      className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-3.5 text-sm font-bold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
+                    >
+                      <Send className="h-4 w-4" />
+                      {submitting
+                        ? t.submittingBtn
+                        : isOfflineEffective
+                          ? t.submitOfflineBtn
+                          : t.submitOnlineBtn}
+                    </button>
+                  </div>
+                )}
+
+                {/* Wizard Navigation Footer */}
+                <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+                  <button
+                    type="button"
+                    disabled={step === 1}
+                    onClick={() => setStep((s) => Math.max(1, s - 1))}
+                    className="gh-button gh-button-light"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> {w.back}
+                  </button>
+
+                  {step < TOTAL_STEPS && (
+                    <button
+                      type="button"
+                      onClick={() => setStep((s) => Math.min(TOTAL_STEPS, s + 1))}
+                      className="gh-button gh-button-gold"
+                    >
+                      {w.next} <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+          </div>
+
+          <aside className="min-w-0 space-y-4">
+            <section className="gh-panel gh-backup">
+              <button
+                type="button"
+                aria-expanded={backupOpen}
+                aria-controls="report-backup"
+                onClick={() => setBackupOpen((open) => !open)}
+                className="flex w-full items-center gap-3 p-4 text-left"
+              >
+                <span className="gh-demo-icon shrink-0"><MessageSquareText size={19} aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <strong className="block text-sm">{w.backupDrawer}</strong>
+                  <small className="font-mono text-[var(--gh-muted)]">
+                    {displayedSmsString.length}/160 {pendingQueue.length > 0 && ` · ${t.queueTitle} (${pendingQueue.length})`}
+                  </small>
+                </span>
+                {backupOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}
+              </button>
+
+              <div id="report-backup" hidden={!backupOpen} className="space-y-4 border-t border-[var(--gh-border)] p-4">
+                <div>
+                  <p className="text-sm text-slate-600">{t.smsSubtitle}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <code className="block min-w-0 flex-1 break-all rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-900">
+                      {displayedSmsString}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => handleCopySms(displayedSmsString)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-900 bg-white px-3 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50"
+                    >
+                      {copied ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-700" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      {copied ? t.copiedBtn : t.copyBtn}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-slate-800">
+                      {t.queueTitle} ({pendingQueue.length})
+                    </span>
+                    <button
+                      type="button"
+                      disabled={flushingQueue || pendingQueue.length === 0 || isOfflineEffective}
+                      onClick={flushOfflineQueue}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${flushingQueue ? 'animate-spin' : ''}`} />
+                      {flushingQueue ? t.syncingBtn : t.syncNowBtn}
+                    </button>
+                  </div>
+
+                  {pendingQueue.length === 0 ? (
+                    <p className="mt-1.5 text-sm text-slate-500">{t.queueEmpty}</p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {pendingQueue.map((item) => (
+                        <li
+                          key={item.payload.clientOfflineId}
+                          className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-sm"
+                        >
+                          <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
+                            <span>{item.payload.locationLabel}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopySms(item.payload.smsPayload)}
+                              className="rounded border border-amber-600 bg-white px-2 py-0.5 font-mono text-xs font-bold text-amber-900"
+                            >
+                              {t.copyBtn}
+                            </button>
+                          </div>
+                          <code className="mt-1 block truncate font-mono text-xs text-slate-600">
+                            {item.payload.smsPayload}
+                          </code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <div className="gh-panel p-4">
+              <p className="mb-2 flex items-center gap-2 text-sm font-bold">
+                {isOfflineEffective ? <WifiOff size={17} aria-hidden="true" /> : <Wifi size={17} aria-hidden="true" />}
+                {browserOffline ? t.offlineBannerTitle : simulatedOffline ? t.toggleOfflineSim : t.toggleOfflineOnline}
+              </p>
+              <button
+                type="button"
+                aria-pressed={simulatedOffline}
+                onClick={() => setSimulatedOffline((offline) => !offline)}
+                className="gh-button gh-button-light w-full"
+              >
+                {simulatedOffline ? w.onlineControl : w.offlineControl}
+              </button>
+            </div>
+
+            <p className="gh-report-disclaimer">{t.prototypeDisclaimer}</p>
+          </aside>
+        </div>
       </main>
     </div>
   );

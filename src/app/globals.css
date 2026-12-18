@@ -3,67 +3,260 @@
 @tailwind utilities;
 
 :root {
-  --gh-bg: #f8fafc;
-  --gh-surface: #ffffff;
-  --gh-border: #e2e8f0;
-  --gh-border-strong: #cbd5e1;
-  --gh-ink: #0f172a;
-  --gh-muted: #475569;
-  --gh-l1: #b91c1c;
-  --gh-l2: #b45309;
-  --gh-l3: #047857;
+  --gh-bg: #f5f4ef;
+  --gh-surface: #fffefa;
+  --gh-border: #dfdfd5;
+  --gh-ink: #1c2320;
+  --gh-muted: #58605b;
+  --gh-dark: #161b19;
+  --gh-gold: #ffca72;
+  --gh-gold-hover: #ffda9c;
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background-color: var(--gh-bg);
+  background: var(--gh-bg);
   color: var(--gh-ink);
-  font-family: var(--font-inter), Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-*:focus-visible {
-  outline: 2px solid #0f172a;
-  outline-offset: 2px;
+::selection {
+  background: #ffdc9b;
+  color: #231909;
 }
 
-/* Lightweight SVG route motion for the landing strip (respects prefers-reduced-motion) */
-@keyframes gh-route-dash {
-  to {
-    stroke-dashoffset: -36;
-  }
+:focus-visible {
+  outline: 2px solid #b65817;
+  outline-offset: 3px;
 }
 
-.gh-route-animate {
-  stroke-dasharray: 6 6;
-  animation: gh-route-dash 2.2s linear infinite;
+.gh-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  color: inherit;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -.04em;
+  white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .gh-route-animate {
-    animation: none;
-    stroke-dasharray: none;
-  }
+.gh-brand-mark {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--gh-gold);
+  color: #33230c;
 }
 
-/* Keep Leaflet controls crisp in light clinical theme */
+.gh-brand-os {
+  opacity: .75;
+  font-weight: 550;
+}
+
+.gh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: .875rem;
+  font-weight: 700;
+  text-align: center;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.gh-button svg { flex: none; }
+.gh-button:disabled { opacity: .6; }
+
+.gh-button-dark {
+  border-color: #51554e;
+  background: rgb(25 29 26 / 80%);
+  color: #f7f4eb;
+}
+
+.gh-button-dark:hover { background: #333a35; border-color: #a79a84; }
+
+.gh-button-gold {
+  border-color: var(--gh-gold);
+  background: var(--gh-gold);
+  color: #271d0f;
+}
+
+.gh-button-gold:hover { background: var(--gh-gold-hover); }
+
+.gh-button-primary {
+  border-color: #27342d;
+  background: #27342d;
+  color: white;
+}
+
+.gh-button-primary:hover { background: #384a40; }
+
+.gh-button-light {
+  border-color: var(--gh-border);
+  background: var(--gh-surface);
+  color: var(--gh-ink);
+}
+
+.gh-button-light:hover { border-color: #a4a99f; background: #eeeee5; }
+
+.gh-panel {
+  border: 1px solid var(--gh-border);
+  border-radius: 16px;
+  background: var(--gh-surface);
+  box-shadow: 0 3px 12px rgb(31 34 23 / 4%);
+}
+
+.gh-demo {
+  --demo-text: var(--gh-ink);
+  --demo-muted: var(--gh-muted);
+  --demo-surface: var(--gh-surface);
+  --demo-line: var(--gh-border);
+  --demo-hover: #a67231;
+  --demo-icon-bg: #fbecd3;
+  --demo-icon: #825117;
+  color: var(--demo-text);
+}
+
+.gh-demo-dark {
+  --demo-text: #f8f6ee;
+  --demo-muted: #b9b8af;
+  --demo-surface: #20221f;
+  --demo-line: #393b34;
+  --demo-hover: #bf9350;
+  --demo-icon-bg: #372d20;
+  --demo-icon: var(--gh-gold);
+}
+
+.gh-demo h2 {
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  font-weight: 720;
+  letter-spacing: -.045em;
+}
+
+.gh-demo p { font-size: .88rem; color: var(--demo-muted); }
+.gh-demo p[role='alert'] { color: #7f1d1d; }
+
+.gh-demo-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 90px;
+  padding: 13px;
+  border: 1px solid var(--demo-line);
+  border-radius: 13px;
+  background: var(--demo-surface);
+  text-align: left;
+  transition: border-color .18s ease;
+}
+
+.gh-demo-card:hover { border-color: var(--demo-hover); }
+.gh-demo-card:disabled { opacity: .65; }
+.gh-demo-card > svg { color: var(--demo-icon); }
+
+.gh-demo-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--demo-icon-bg, #fbecd3);
+  color: var(--demo-icon, #825117);
+}
+
+.gh-demo-card strong {
+  display: block;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.gh-demo-card small {
+  display: block;
+  margin-top: 4px;
+  color: var(--demo-muted);
+  font-size: .77rem;
+  line-height: 1.4;
+}
+
+.gh-ops {
+  min-height: 100vh;
+  background: var(--gh-bg);
+  color: var(--gh-ink);
+}
+
+.gh-ops-top {
+  position: relative;
+  z-index: 30;
+  border-bottom: 1px solid #393b32;
+  background: var(--gh-dark);
+  color: #f6f5ef;
+}
+
+.gh-page-title {
+  color: var(--gh-ink);
+  font-size: clamp(1.9rem, 4.2vw, 3rem);
+  font-weight: 750;
+  letter-spacing: -.06em;
+  line-height: 1.08;
+}
+
+.gh-field {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 1px solid #cbcfc3;
+  border-radius: 9px;
+  background: var(--gh-surface);
+  color: var(--gh-ink);
+}
+
+.gh-auth-visual {
+  min-height: 350px;
+  background:
+    linear-gradient(0deg, rgb(25 29 26 / 98%), rgb(25 29 26 / 24%) 82%),
+    url('/images/corridor-hero.jpg') 61% center / cover;
+}
+
 .leaflet-container {
-  font-family: Inter, system-ui, -apple-system, sans-serif;
-  background: #f1f5f9;
+  font-family: inherit;
+  background: #ebece4;
 }
 
 .leaflet-tooltip.gh-map-label {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
-  color: #0f172a;
+  background: #fffefa;
+  border: 1px solid #d8dace;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 14%);
+  color: var(--gh-ink);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
   padding: 3px 8px;
   white-space: nowrap;
 }
 
-.leaflet-tooltip.gh-map-label::before {
-  display: none;
+.leaflet-tooltip.gh-map-label::before { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .gh-button, .gh-demo-card { transition: none; }
+}
+
+@media (max-width: 400px) {
+  .gh-brand { gap: 7px; font-size: .96rem; }
+  .gh-brand-mark { width: 34px; height: 34px; }
+  .gh-button { gap: 6px; padding-inline: 10px; font-size: .8rem; }
 }

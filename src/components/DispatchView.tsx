@@ -1,12 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
   ClipboardList,
   Clock,
+  Radio,
   ShieldAlert,
   Timer,
   TrendingUp,
@@ -220,11 +222,11 @@ export function DispatchView({
 
   if (!activeIncident || !liveDecision) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-        <p className="text-sm font-bold text-slate-900">No Active Corridor Incidents</p>
-        <p className="mt-1 text-sm text-slate-600">
-          Use <strong>Simulate Highway Crash</strong>, click <strong>Ingest 2G SMS</strong>, or
-          submit a bystander report at <strong>/report</strong>.
+      <div className="gh-panel px-5 py-12 text-center">
+        <span className="gh-demo-icon mx-auto mb-4"><Radio size={20} aria-hidden="true" /></span>
+        <h2 className="text-xl font-bold tracking-tight">No incidents to display</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-[var(--gh-muted)]">
+          Run a crash simulation, ingest a 2G SMS code, or <Link href="/report" className="font-semibold underline">open the bystander reporter</Link>.
         </p>
       </div>
     );
@@ -243,12 +245,10 @@ export function DispatchView({
     <div className="grid gap-5 xl:grid-cols-12">
       {/* LEFT RAIL: Clean Incident Queue List (3 cols on xl) */}
       <aside className="xl:col-span-3">
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-3">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">
-              Corridor Incidents ({incidents.length})
-            </h2>
-            <span className="font-mono text-xs text-slate-400">LIVE</span>
+        <div className="gh-panel overflow-hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--gh-border)] px-4 py-3.5">
+            <h2 className="font-bold">Corridor incidents</h2>
+            <span className="rounded-full bg-[#eceee4] px-2 py-0.5 text-xs font-bold tabular-nums">{incidents.length}</span>
           </div>
 
           <div className="max-h-[260px] divide-y divide-slate-100 overflow-y-auto xl:max-h-[760px]">
@@ -261,8 +261,9 @@ export function DispatchView({
                   key={inc.id}
                   type="button"
                   onClick={() => onSelectIncident(inc.id)}
+                  aria-pressed={selected}
                   className={`relative flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors ${
-                    selected ? 'bg-slate-900/5' : 'hover:bg-slate-50'
+                    selected ? 'bg-[#fff1d8]' : 'hover:bg-[#f5f4ed]'
                   }`}
                 >
                   <span
@@ -283,7 +284,7 @@ export function DispatchView({
                       {inc.location_label}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-500">
-                      <span className="uppercase">{inc.status}</span>
+                      <span className="uppercase">{inc.status.replaceAll('_', ' ')}</span>
                       <span>•</span>
                       <span>{incElapsed.text}</span>
                       {incCount > 1 && (
@@ -308,7 +309,7 @@ export function DispatchView({
       {/* RIGHT WORKSPACE: Map-First Command View (9 cols on xl) */}
       <div className="space-y-4 xl:col-span-9">
         {/* Top Context Strip: Active Case + Golden Hour Elapsed Clock + Traffic */}
-        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="gh-panel flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -451,10 +452,10 @@ export function DispatchView({
             />
           </div>
 
-          <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+          <div className="flex flex-col gap-3 lg:col-span-5">
             {/* Recommended Definitive Care Card */}
-            <div className="rounded-lg border-2 border-emerald-700 bg-white p-4">
-              <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-1 flex-col rounded-2xl border border-emerald-300 bg-[#f1f8f1] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-emerald-800">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Recommended #1
                 </span>
@@ -465,24 +466,24 @@ export function DispatchView({
                 </span>
               </div>
 
-              <h3 className="mt-2 text-base font-bold text-slate-950">{rec.hospital.name}</h3>
+              <h3 className="mt-2 text-lg font-bold leading-tight tracking-tight">{rec.hospital.name}</h3>
               <p className="mt-1 font-mono text-xs tabular-nums text-slate-600">
                 SIM L{rec.effectiveTraumaLevel} · PM-RAHAT {rec.hospital.sim_pm_rahat_status} · ER{' '}
                 {rec.hospital.sim_er_load_pct}% · {rec.hospital.sim_icu_beds_available} ICU
               </p>
 
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2.5 text-sm">
+              <dl className="my-4 grid grid-cols-3 divide-x divide-emerald-100 rounded-xl border border-emerald-100 bg-white/75 py-3 text-sm [&>div]:px-2.5">
                 <div>
-                  <dt className="text-xs text-slate-500">Road Dist</dt>
-                  <dd className="font-mono font-bold tabular-nums text-slate-900">{rec.distanceKm} km</dd>
+                  <dt className="text-xs text-slate-600">Distance</dt>
+                  <dd className="mt-1 whitespace-nowrap font-mono font-bold tabular-nums text-slate-900">{rec.distanceKm} km</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Travel ETA</dt>
-                  <dd className="font-mono font-bold tabular-nums text-slate-900">{rec.travelEtaMin} min</dd>
+                  <dt className="text-xs text-slate-600">Travel ETA</dt>
+                  <dd className="mt-1 whitespace-nowrap font-mono font-bold tabular-nums text-slate-900">{rec.travelEtaMin} min</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">ETDC Score</dt>
-                  <dd className="font-mono font-bold tabular-nums text-emerald-800">{rec.etdcMin} min</dd>
+                  <dt className="text-xs text-slate-600">Care estimate</dt>
+                  <dd className="mt-1 whitespace-nowrap font-mono font-bold tabular-nums text-emerald-800">{rec.etdcMin} min</dd>
                 </div>
               </dl>
 
@@ -492,7 +493,7 @@ export function DispatchView({
                 onClick={() =>
                   executeDispatch({ hospitalId: recRow.id, etaMinutes: rec.travelEtaMin })
                 }
-                className="mt-3.5 w-full rounded-md bg-emerald-700 px-3.5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                className="mt-auto w-full rounded-lg bg-emerald-700 px-3.5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
               >
                 {dispatchingId === recRow.id
                   ? 'Dispatching & Sending Mock Handover...'
@@ -501,8 +502,8 @@ export function DispatchView({
             </div>
 
             {/* Nearest Baseline Comparison Card (Compact) */}
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between gap-2">
+            <div className="gh-panel p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
                   Nearest Distance Baseline
                 </span>
@@ -545,7 +546,7 @@ export function DispatchView({
 
         {/* Ranked Corridor Hospitals + Override Audit Log */}
         <div className="grid gap-4 lg:grid-cols-12">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-8">
+          <section className="gh-panel min-w-0 p-4 lg:col-span-8">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div>
                 <h3 className="text-sm font-bold text-slate-950">
@@ -700,7 +701,7 @@ export function DispatchView({
           </section>
 
           {/* Override Audit Log */}
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4">
+          <section className="gh-panel min-w-0 p-4 lg:col-span-4">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-1.5">
                 <ClipboardList className="h-4 w-4 text-slate-700" />

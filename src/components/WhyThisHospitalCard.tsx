@@ -92,7 +92,7 @@ export function WhyThisHospitalCard({ decision }: WhyThisHospitalCardProps) {
   );
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4">
+    <section className="gh-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
         <div className="flex items-center gap-2">
           <HelpCircle className="h-4 w-4 text-slate-700" />

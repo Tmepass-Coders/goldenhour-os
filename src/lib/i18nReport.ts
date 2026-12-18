@@ -15,6 +15,7 @@ export interface ReportStrings {
   privacyNote: string;
   offlineBannerTitle: string;
   offlineBannerBody: string;
+  offlineSaved: string;
   toggleOfflineOnline: string;
   toggleOfflineSim: string;
   step1Title: string;
@@ -68,7 +69,8 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
       'We do not ask for your name, phone number, Aadhaar, or photos. Only crash location and 4 injury taps are sent to 108 Dispatch.',
     offlineBannerTitle: 'No Internet / Weak Signal Mode',
     offlineBannerBody:
-      'Your report is saved on this device and will auto-send when signal returns. You can also copy the short 2G SMS code below.',
+      'You can save a report on this device and sync it when the connection returns.',
+    offlineSaved: 'Report saved to this device. It will sync when the connection returns.',
     toggleOfflineOnline: 'Online',
     toggleOfflineSim: 'Simulated Offline',
     step1Title: '1. Is the injured person awake?',
@@ -82,12 +84,12 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
     gpsDenied: 'GPS blocked — choose a nearby landmark or enter location below.',
     locationPlaceholder: 'Nearest landmark, highway, or junction',
     trafficLabel: 'Road traffic right now',
-    submitOnlineBtn: 'Send Crash Alert to 108 Dispatch',
+    submitOnlineBtn: 'Submit demo report',
     submitOfflineBtn: 'Save Offline + Generate 2G SMS Code',
     submittingBtn: 'Sending Alert...',
     smsTitle: '2G SMS Backup Code (Works Without Data)',
     smsSubtitle:
-      'Single-segment SMS (<160 chars) with zero personal info. In a dead zone, copy and text to 108 SMS desk.',
+      'Copy this SMS code and paste it into the dispatch demo to try the fallback.',
     copyBtn: 'Copy SMS',
     copiedBtn: 'Copied',
     queueTitle: 'Offline Queue',
@@ -156,7 +158,8 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
       'ನಾವು ನಿಮ್ಮ ಹೆಸರು, ಫೋನ್ ಸಂಖ್ಯೆ, ಆಧಾರ್ ಅಥವಾ ಫೋಟೋ ಕೇಳುವುದಿಲ್ಲ. ಅಪಘಾತದ ಸ್ಥಳ ಮತ್ತು 4 ಗಾಯದ ವಿವರಗಳು ಮಾತ್ರ 108 ಡಿಸ್ಪ್ಯಾಚ್‌ಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',
     offlineBannerTitle: 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ / ಕಡಿಮೆ ಸಿಗ್ನಲ್ ಮೋಡ್',
     offlineBannerBody:
-      'ನಿಮ್ಮ ವರದಿಯನ್ನು ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ; ನೆಟ್‌ವರ್ಕ್ ಬಂದ ತಕ್ಷಣ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಕಳುಹಿಸಲಾಗುತ್ತದೆ. ಕೆಳಗಿನ 2G SMS ಕೋಡ್ ಕಾಪಿ ಮಾಡಿ ಕಳುಹಿಸಬಹುದು.',
+      'ವರದಿಯನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಿ. ಸಂಪರ್ಕ ಮರಳಿದಾಗ ವರದಿ ಸಿಂಕ್ ಆಗುತ್ತದೆ.',
+    offlineSaved: 'ವರದಿಯನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ. ಸಂಪರ್ಕ ಮರಳಿದಾಗ ಅದು ಸಿಂಕ್ ಆಗುತ್ತದೆ.',
     toggleOfflineOnline: 'ಆನ್‌ಲೈನ್',
     toggleOfflineSim: 'ಆಫ್‌ಲೈನ್ ಪರೀಕ್ಷೆ',
     step1Title: '1. ಗಾಯಗೊಂಡ ವ್ಯಕ್ತಿ ಎಚ್ಚರವಾಗಿದ್ದಾರೆಯೇ?',
@@ -170,12 +173,12 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
     gpsDenied: 'GPS ಅನುಮತಿ ಇಲ್ಲ — ಕೆಳಗಿನ ಹತ್ತಿರದ ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
     locationPlaceholder: 'ಹತ್ತಿರದ ಹೆದ್ದಾರಿ, ಜಂಕ್ಷನ್ ಅಥವಾ ಗುರುತು',
     trafficLabel: 'ಈಗಿನ ರಸ್ತೆ ಟ್ರಾಫಿಕ್',
-    submitOnlineBtn: '108 ಡಿಸ್ಪ್ಯಾಚ್‌ಗೆ ತುರ್ತು ವರದಿ ಕಳುಹಿಸಿ',
+    submitOnlineBtn: 'ಡೆಮೋ ವರದಿ ಸಲ್ಲಿಸಿ',
     submitOfflineBtn: 'ಆಫ್‌ಲೈನ್ ಉಳಿಸಿ + 2G SMS ಕೋಡ್ ಪಡೆಯಿರಿ',
     submittingBtn: 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...',
     smsTitle: '2G SMS ಬ್ಯಾಕಪ್ ಕೋಡ್ (ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದಿದ್ದಾಗ)',
     smsSubtitle:
-      'ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ ಇಲ್ಲದ 160 ಅಕ್ಷರಗಳೊಳಗಿನ SMS. ಸಿಗ್ನಲ್ ಕಡಿಮೆ ಇದ್ದಾಗ ಕಾಪಿ ಮಾಡಿ 108 ಗೆ ಕಳುಹಿಸಿ.',
+      'ಬ್ಯಾಕಪ್ ಪರೀಕ್ಷಿಸಲು ಈ SMS ಕೋಡ್ ಅನ್ನು ಕಾಪಿ ಮಾಡಿ ಡಿಸ್ಪ್ಯಾಚ್ ಡೆಮೋದಲ್ಲಿ ಅಂಟಿಸಿ.',
     copyBtn: 'SMS ಕಾಪಿ ಮಾಡಿ',
     copiedBtn: 'ಕಾಪಿ ಆಗಿದೆ',
     queueTitle: 'ಆಫ್‌ಲೈನ್ ಕ್ಯೂ',
@@ -244,7 +247,8 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
       'हम आपका नाम, फोन नंबर, आधार या फोटो नहीं मांगते। केवल दुर्घटना का स्थान और चोट के 4 विवरण 108 डिस्पैच को भेजे जाते हैं।',
     offlineBannerTitle: 'इंटरनेट नहीं / कम सिग्नल मोड',
     offlineBannerBody:
-      'आपकी रिपोर्ट इस फोन में सहेज ली गई है और सिग्नल आते ही अपने आप भेज दी जाएगी। आप नीचे दिया 2G SMS कोड कॉपी करके भी भेज सकते हैं।',
+      'आप रिपोर्ट इस डिवाइस पर सहेज सकते हैं। कनेक्शन लौटने पर रिपोर्ट सिंक होगी।',
+    offlineSaved: 'रिपोर्ट इस डिवाइस पर सहेजी गई है। कनेक्शन लौटने पर यह सिंक होगी।',
     toggleOfflineOnline: 'ऑनलाइन',
     toggleOfflineSim: 'ऑफ़लाइन टेस्ट',
     step1Title: '1. क्या घायल व्यक्ति होश में है?',
@@ -258,12 +262,12 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
     gpsDenied: 'GPS उपलब्ध नहीं — नीचे नज़दीकी स्थान चुनें या लिखें।',
     locationPlaceholder: 'नज़दीकी हाईवे, जंक्शन या पहचान चिह्न',
     trafficLabel: 'अभी सड़क पर ट्रैफिक',
-    submitOnlineBtn: '108 डिस्पैच को आपातकालीन अलर्ट भेजें',
+    submitOnlineBtn: 'डेमो रिपोर्ट भेजें',
     submitOfflineBtn: 'ऑफ़लाइन सहेजें + 2G SMS कोड बनाएं',
     submittingBtn: 'अलर्ट भेजा जा रहा है...',
     smsTitle: '2G SMS बैकअप कोड (बिना इंटरनेट के काम करता है)',
     smsSubtitle:
-      'बिना निजी जानकारी वाला छोटा SMS (<160 अक्षर)। नेटवर्क न होने पर इसे कॉपी करके 108 SMS डेस्क पर भेजें।',
+      'बैकअप आज़माने के लिए यह SMS कोड कॉपी करके डिस्पैच डेमो में पेस्ट करें।',
     copyBtn: 'SMS कॉपी करें',
     copiedBtn: 'कॉपी हो गया',
     queueTitle: 'ऑफ़लाइन कतार',

@@ -86,7 +86,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
       aria-label="Inbound 2G SMS Decoder"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-5 shadow-2xl">
+      <div className="gh-panel max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
             <MessageSquareWarning className="h-5 w-5 text-slate-800" />

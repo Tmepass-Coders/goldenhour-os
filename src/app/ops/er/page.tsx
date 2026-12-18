@@ -139,7 +139,7 @@ export default function OpsErPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+      <div className="gh-ops grid place-items-center text-sm text-[var(--gh-muted)]" role="status">
         Loading Receiving ER Desk...
       </div>
     );
@@ -147,7 +147,7 @@ export default function OpsErPage() {
 
   if (roleError && profile) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="gh-ops">
         <OpsHeader profile={profile} hospital={ownHospital} />
         <main className="mx-auto max-w-xl px-4 py-12">
           <div className="rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
@@ -168,21 +168,23 @@ export default function OpsErPage() {
   if (!profile) return null;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="gh-ops">
       <OpsHeader profile={profile} hospital={ownHospital} />
-      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 lg:px-6">
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 pb-8 pt-6 lg:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="gh-page-title">Receiving ER</h1>
+            <p className="mt-2 text-sm text-[var(--gh-muted)]">Incoming ambulances and pre-arrival handovers</p>
+          </div>
+          <p className="flex items-center gap-1.5 text-sm text-[var(--gh-muted)]">
+            <Lock size={15} aria-hidden="true" /> {ownHospital?.name ?? 'Your hospital'}
+          </p>
+        </div>
         {globalError && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900">
             {globalError}
           </div>
         )}
-
-        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-600">
-          <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-          <span>
-            RLS scoped to <strong className="text-slate-900">{ownHospital?.name ?? 'your hospital'}</strong>
-          </span>
-        </div>
 
         <ErDeskView
           handovers={handovers}

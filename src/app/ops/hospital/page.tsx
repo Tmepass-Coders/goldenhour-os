@@ -197,7 +197,7 @@ export default function OpsHospitalAdminPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+      <div className="gh-ops grid place-items-center text-sm text-[var(--gh-muted)]" role="status">
         Loading Hospital Admin Console...
       </div>
     );
@@ -205,7 +205,7 @@ export default function OpsHospitalAdminPage() {
 
   if (roleError && profile) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="gh-ops">
         <OpsHeader profile={profile} hospital={hospital} />
         <main className="mx-auto max-w-xl px-4 py-12">
           <div className="rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
@@ -233,11 +233,15 @@ export default function OpsHospitalAdminPage() {
         : 'border-red-300 bg-red-50 text-red-900';
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="gh-ops">
       <OpsHeader profile={profile} hospital={hospital} />
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 lg:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-4 pb-8 pt-6 lg:px-6">
+        <div>
+          <h1 className="gh-page-title">Hospital readiness</h1>
+          <p className="mt-2 text-sm text-[var(--gh-muted)]">Manage the simulated capacity and resources that dispatch uses for routing.</p>
+        </div>
         {/* Facility Summary Bar */}
-        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="gh-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold text-slate-950">{hospital.name}</h2>
@@ -310,7 +314,7 @@ export default function OpsHospitalAdminPage() {
         {/* Clean 2-Column Controls */}
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Left: Capacity (ER Load + ICU) */}
-          <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
+          <section className="gh-panel space-y-5 p-5 lg:col-span-6">
             <div>
               <div className="flex items-center justify-between text-sm">
                 <label htmlFor="er-load-range" className="font-bold uppercase text-slate-700">
@@ -319,11 +323,12 @@ export default function OpsHospitalAdminPage() {
                 <span className="font-mono text-base font-extrabold tabular-nums text-slate-950">{erLoad}%</span>
               </div>
 
-              <div className="mt-3 grid grid-cols-4 gap-2">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {LOAD_BANDS.map((band) => (
                   <button
                     key={band.label}
                     type="button"
+                    aria-pressed={erLoad === band.pct}
                     onClick={() => setErLoad(band.pct)}
                     className={`rounded-lg border px-2 py-2 text-center text-sm font-bold transition-colors ${
                       erLoad === band.pct
@@ -357,6 +362,7 @@ export default function OpsHospitalAdminPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  aria-label="Decrease ICU beds"
                   onClick={() => setIcuBeds((n) => Math.max(0, n - 1))}
                   className="h-9 w-9 rounded-lg border border-slate-300 bg-white font-mono text-sm font-bold text-slate-900 hover:bg-slate-50"
                 >
@@ -367,6 +373,7 @@ export default function OpsHospitalAdminPage() {
                 </span>
                 <button
                   type="button"
+                  aria-label="Increase ICU beds"
                   onClick={() => setIcuBeds((n) => Math.min(50, n + 1))}
                   className="h-9 w-9 rounded-lg border border-slate-300 bg-white font-mono text-sm font-bold text-slate-900 hover:bg-slate-50"
                 >
@@ -389,11 +396,7 @@ export default function OpsHospitalAdminPage() {
                   'SIMULATED capacity & capability toggles pushed to 108 Dispatch via Realtime.'
                 )
               }
-              className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-bold text-white transition-colors disabled:opacity-60 ${
-                isDirty
-                  ? 'bg-amber-600 ring-2 ring-amber-300 hover:bg-amber-700'
-                  : 'bg-slate-900 hover:bg-slate-800'
-              }`}
+              className={`gh-button w-full ${isDirty ? 'gh-button-gold' : 'gh-button-primary'}`}
             >
               <CheckCircle2 className="h-4 w-4" />
               {saving
@@ -405,7 +408,7 @@ export default function OpsHospitalAdminPage() {
           </section>
 
           {/* Right: 4 Critical Asset Toggles */}
-          <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6">
+          <section className="gh-panel space-y-3 p-5 lg:col-span-6">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase text-slate-700">
                 SIMULATED Critical Trauma Assets
@@ -422,6 +425,9 @@ export default function OpsHospitalAdminPage() {
                   <button
                     key={item.key}
                     type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    aria-label={item.label}
                     onClick={() =>
                       setCapabilities((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
                     }

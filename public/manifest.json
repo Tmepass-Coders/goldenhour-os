@@ -4,8 +4,8 @@
   "description": "Capability-weighted trauma routing, offline SMS fallback, and PM-RAHAT-style mock handover PoC.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0f172a",
+  "background_color": "#161817",
+  "theme_color": "#161817",
   "icons": [
     {
       "src": "/icon.svg",

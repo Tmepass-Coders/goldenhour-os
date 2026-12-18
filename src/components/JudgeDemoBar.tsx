@@ -2,11 +2,17 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowRight, Building2, Radio, Stethoscope } from 'lucide-react';
+import { ArrowUpRight, Building2, Loader2, Radio, Stethoscope } from 'lucide-react';
 import { getRoleHomePath, loginWithDemoRole } from '../lib/authClient';
 import type { OfficialRole } from '../types';
 
-export function JudgeDemoBar() {
+const workspaces = [
+  { role: 'dispatch', name: '108 Dispatch', description: 'Triage and route incidents across the corridor.', icon: Radio },
+  { role: 'er_desk', name: 'Sparsh ER Desk', description: 'Track arrivals and prepare for incoming patients.', icon: Stethoscope },
+  { role: 'hospital_admin', name: 'Sparsh Hospital Admin', description: 'Update simulated ICU beds and trauma resources.', icon: Building2 },
+] as const;
+
+export function JudgeDemoBar({ dark = false }: { dark?: boolean }) {
   const router = useRouter();
   const [loadingRole, setLoadingRole] = useState<OfficialRole | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,77 +32,32 @@ export function JudgeDemoBar() {
   }
 
   return (
-    <section
-      aria-label="Judge Demo Access"
-      className="rounded-lg border border-slate-200 bg-white p-4"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3">
-        <h2 className="text-sm font-semibold text-slate-950">Judge Demo Access</h2>
-        <span className="text-xs text-slate-500">
-          Real Supabase Auth + RLS — no sign-up required
-        </span>
+    <section aria-labelledby="demo-workspaces" className={dark ? 'gh-demo gh-demo-dark' : 'gh-demo'}>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="demo-workspaces">Demo workspaces</h2>
+        <p>Choose a role to explore the simulated corridor.</p>
       </div>
-
-      {error && (
-        <div className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
-          {error}
-        </div>
-      )}
-
-      <div className="grid gap-2.5 sm:grid-cols-3">
-        <button
-          type="button"
-          disabled={loadingRole !== null}
-          onClick={() => handleDemoClick('dispatch')}
-          className="group flex items-center justify-between rounded-md border border-slate-300 bg-white px-3.5 py-3 text-left text-slate-950 transition-colors hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
-        >
-          <div className="flex items-center gap-2.5">
-            <Radio className="h-4 w-4 shrink-0 text-slate-900" />
-            <div>
-              <div className="text-sm font-semibold">
-                {loadingRole === 'dispatch' ? 'Signing in...' : '108 Dispatch'}
-              </div>
-              <div className="text-xs text-slate-500">Corridor map &amp; ETDC routing</div>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
-        </button>
-
-        <button
-          type="button"
-          disabled={loadingRole !== null}
-          onClick={() => handleDemoClick('er_desk')}
-          className="group flex items-center justify-between rounded-md border border-slate-300 bg-white px-3.5 py-3 text-left text-slate-950 transition-colors hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
-        >
-          <div className="flex items-center gap-2.5">
-            <Stethoscope className="h-4 w-4 shrink-0 text-emerald-700" />
-            <div>
-              <div className="text-sm font-semibold">
-                {loadingRole === 'er_desk' ? 'Signing in...' : 'Sparsh ER Desk'}
-              </div>
-              <div className="text-xs text-slate-500">Incoming mock handovers</div>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
-        </button>
-
-        <button
-          type="button"
-          disabled={loadingRole !== null}
-          onClick={() => handleDemoClick('hospital_admin')}
-          className="group flex items-center justify-between rounded-md border border-slate-300 bg-white px-3.5 py-3 text-left text-slate-950 transition-colors hover:border-slate-900 hover:bg-slate-50 disabled:opacity-60"
-        >
-          <div className="flex items-center gap-2.5">
-            <Building2 className="h-4 w-4 shrink-0 text-amber-700" />
-            <div>
-              <div className="text-sm font-semibold">
-                {loadingRole === 'hospital_admin' ? 'Signing in...' : 'Sparsh Hospital Admin'}
-              </div>
-              <div className="text-xs text-slate-500">ER load, ICU &amp; assets</div>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
-        </button>
+      {error && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {workspaces.map(({ role, name, description, icon: Icon }) => (
+          <button
+            key={role}
+            type="button"
+            disabled={loadingRole !== null}
+            aria-busy={loadingRole === role}
+            onClick={() => handleDemoClick(role)}
+            className="gh-demo-card"
+          >
+            <span className="gh-demo-icon"><Icon size={19} aria-hidden="true" /></span>
+            <span>
+              <strong>{loadingRole === role ? 'Opening workspace…' : name}</strong>
+              <small>{description}</small>
+            </span>
+            {loadingRole === role
+              ? <Loader2 size={16} className="motion-safe:animate-spin" aria-hidden="true" />
+              : <ArrowUpRight size={16} aria-hidden="true" />}
+          </button>
+        ))}
       </div>
     </section>
   );

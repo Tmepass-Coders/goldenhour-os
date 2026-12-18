@@ -292,7 +292,7 @@ export default function OpsDispatchPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+      <div className="gh-ops grid place-items-center text-sm text-[var(--gh-muted)]" role="status">
         Loading 108 Dispatch Console...
       </div>
     );
@@ -300,7 +300,7 @@ export default function OpsDispatchPage() {
 
   if (roleError && profile) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="gh-ops">
         <OpsHeader profile={profile} hospital={null} />
         <main className="mx-auto max-w-xl px-4 py-12">
           <div className="rounded-xl border border-red-200 bg-white p-6 text-center shadow-sm">
@@ -320,14 +320,14 @@ export default function OpsDispatchPage() {
 
   if (!profile) return null;
 
-  const rightActions = (
+  const dispatchActions = (
     <>
       {profile.is_demo && (
         <button
           type="button"
           disabled={resettingDemo || presetLoadingId !== null}
           onClick={handleResetDemoClick}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+          className="gh-button gh-button-light"
         >
           <RotateCcw className={`h-3.5 w-3.5 ${resettingDemo ? 'animate-spin' : ''}`} />
           {resettingDemo ? 'Resetting...' : 'Reset Demo'}
@@ -337,18 +337,19 @@ export default function OpsDispatchPage() {
       <button
         type="button"
         onClick={() => setSmsModalOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
+        className="gh-button gh-button-light"
       >
         <MessageSquarePlus className="h-3.5 w-3.5" />
         Ingest 2G SMS
       </button>
 
-      <div className="relative">
+      <div className="relative max-sm:static">
         <button
           type="button"
           disabled={presetLoadingId !== null}
           onClick={() => setPresetMenuOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-sm font-bold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
+          aria-expanded={presetMenuOpen}
+          className="gh-button gh-button-gold"
         >
           <AlertTriangle className="h-3.5 w-3.5" />
           {presetLoadingId ? 'Simulating...' : 'Simulate Crash'}
@@ -356,7 +357,7 @@ export default function OpsDispatchPage() {
         </button>
 
         {presetMenuOpen && (
-          <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl sm:w-96">
+          <div className="gh-panel absolute left-4 z-20 mt-2 w-[min(20rem,calc(100vw-2rem))] p-2 shadow-xl sm:left-auto sm:right-0 sm:w-96">
             <div className="mb-1.5 border-b border-slate-100 px-2.5 pb-1.5">
               <p className="text-sm font-bold text-slate-900">Corridor Crash Presets</p>
               <p className="text-xs text-slate-500">All hospital data is SIMULATED.</p>
@@ -385,9 +386,16 @@ export default function OpsDispatchPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <OpsHeader profile={profile} hospital={null} rightSlot={rightActions} />
-      <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-6">
+    <div className="gh-ops">
+      <OpsHeader profile={profile} hospital={null} />
+      <main className="relative mx-auto max-w-[1440px] px-4 pb-8 pt-6 lg:px-6">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="gh-page-title">108 Dispatch</h1>
+            <p className="mt-2 text-sm text-[var(--gh-muted)]">Bengaluru North &amp; Northwest · NH-44 / NH-48</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">{dispatchActions}</div>
+        </div>
         {notice && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-950">
             <span>{notice}</span>

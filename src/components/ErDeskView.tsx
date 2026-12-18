@@ -9,6 +9,7 @@ import {
   FileText,
   ShieldCheck,
   Square,
+  Stethoscope,
 } from 'lucide-react';
 import { SimulatedBadge } from './SimulatedBadge';
 import {
@@ -91,11 +92,11 @@ export function ErDeskView({
 
   if (!activeHandover) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-        <p className="text-sm font-bold text-slate-900">No Incoming ER Handovers</p>
-        <p className="mt-1 text-sm text-slate-600">
-          When 108 Dispatch assigns an ambulance to this hospital, the live ETA, triage card, and
-          PM-RAHAT-style mock packet appear here automatically.
+      <div className="gh-panel px-5 py-12 text-center">
+        <span className="gh-demo-icon mx-auto mb-4"><Stethoscope size={20} aria-hidden="true" /></span>
+        <h2 className="text-xl font-bold tracking-tight">No incoming handovers</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-[var(--gh-muted)]">
+          The ambulance ETA and mock handover will appear when dispatch assigns an incident to this hospital.
         </p>
       </div>
     );
@@ -115,7 +116,7 @@ export function ErDeskView({
   return (
     <div className="space-y-5">
       {/* Top Incoming Ambulance Strip */}
-      <div className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="gh-panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="handover-select" className="text-sm font-bold uppercase text-slate-500">
@@ -125,7 +126,7 @@ export function ErDeskView({
               id="handover-select"
               value={activeHandover.id}
               onChange={(e) => setSelectedHandoverId(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-950"
+              className="max-w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-950"
             >
               {handovers.map((h) => {
                 const inc = incidents.find((i) => i.id === h.incident_id);
@@ -152,13 +153,13 @@ export function ErDeskView({
         </div>
 
         {/* High-Visibility ETA Countdown */}
-        <div className="flex items-center gap-3 rounded-lg border border-slate-900 bg-slate-900 px-5 py-2.5 text-white">
-          <Clock className="h-5 w-5 text-emerald-400" />
+        <div className="flex shrink-0 items-center gap-3 rounded-xl bg-[#26362e] px-5 py-3.5 text-white">
+          <Clock className="h-5 w-5 text-[var(--gh-gold)]" />
           <div>
-            <div className="font-mono text-xs uppercase tracking-wider text-slate-400">
+            <div className="font-mono text-xs uppercase tracking-wider text-stone-300">
               Pre-Arrival ETA
             </div>
-            <div className="font-mono text-2xl font-extrabold leading-tight tabular-nums">
+            <div className="font-mono text-3xl font-extrabold leading-tight tabular-nums">
               {formatCountdown(secondsLeft)}
             </div>
           </div>
@@ -175,7 +176,7 @@ export function ErDeskView({
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Left: Clinical Triage Card + Readiness Checklist */}
         <div className="space-y-5 lg:col-span-5">
-          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <section className="gh-panel overflow-hidden">
             <div className={`flex items-center justify-between px-4 py-3 ${levelBanner}`}>
               <h2 className="text-sm font-bold">Incoming Patient Triage</h2>
               <span className="font-mono text-sm font-extrabold">
@@ -193,8 +194,8 @@ export function ErDeskView({
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                   <dt className="text-xs text-slate-500">Bleeding</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-bold text-slate-950">
-                    {packet.triage_summary.bleeding}
+                  <dd className="mt-0.5 break-words font-mono text-sm font-bold text-slate-950">
+                    {packet.triage_summary.bleeding.replaceAll('_', ' ')}
                   </dd>
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
@@ -205,8 +206,8 @@ export function ErDeskView({
                 </div>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                   <dt className="text-xs text-slate-500">Mechanism</dt>
-                  <dd className="mt-0.5 font-mono text-xs font-bold text-slate-950">
-                    {packet.triage_summary.mechanism}
+                  <dd className="mt-0.5 break-words font-mono text-xs font-bold text-slate-950">
+                    {packet.triage_summary.mechanism.replaceAll('_', ' ')}
                   </dd>
                 </div>
               </dl>
@@ -221,7 +222,7 @@ export function ErDeskView({
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <section className="gh-panel p-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <h2 className="text-sm font-bold text-slate-950">ER Readiness Checklist</h2>
               <span className="font-mono text-sm font-semibold text-slate-500">
@@ -235,6 +236,7 @@ export function ErDeskView({
                   key={item.id}
                   type="button"
                   disabled={busyAction !== null}
+                  aria-pressed={item.done}
                   onClick={() => runAction(item.id, { toggleChecklistItemId: item.id })}
                   className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                     item.done
@@ -284,7 +286,7 @@ export function ErDeskView({
         </div>
 
         {/* Right: Clean Structured PM-RAHAT-Style Mock Packet (with Collapsible Raw JSON) */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
+        <section className="gh-panel min-w-0 p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-slate-700" />
@@ -363,6 +365,7 @@ export function ErDeskView({
           <div className="mt-4 border-t border-slate-100 pt-3">
             <button
               type="button"
+              aria-expanded={showRawJson}
               onClick={() => setShowRawJson((prev) => !prev)}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-950"
             >
