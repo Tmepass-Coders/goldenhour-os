@@ -1,7 +1,8 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../../lib/supabaseAdmin';
-import type { IncidentReportRow } from '../../../../../types/db';
+import { makePublicReceipt } from '../../../../../lib/reportIntake';
+import type { IncidentReportRow, IncidentRow } from '../../../../../types/db';
 
 function tokensEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -48,7 +49,7 @@ export async function GET(
 
     const { data: parentInc, error: incErr } = await supabase
       .from('incidents')
-      .select('incident_code, status, triage_level, report_count, sms_payload, updated_at')
+      .select('incident_code, status, triage_level, report_count, dispatcher_confirmation_required, updated_at')
       .eq('id', typedRep.incident_id)
       .single();
 
@@ -60,21 +61,9 @@ export async function GET(
     // Never exposes hospital ER loads, other callers' reports, or ER handover packets.
     return NextResponse.json(
       {
-        receipt: {
-          reportCode: typedRep.report_code,
-          incidentCode: parentInc.incident_code,
-          incidentStatus: parentInc.status,
-          triageLevel: parentInc.triage_level,
-          mergedIntoExisting: typedRep.merged_into_existing,
-          triggeredEscalation: typedRep.triggered_escalation,
-          reportCount: parentInc.report_count,
-          locationLabel: typedRep.location_label,
-          smsPayload: parentInc.sms_payload,
-          createdAt: typedRep.created_at,
-          updatedAt: parentInc.updated_at,
-        },
+        receipt: makePublicReceipt(parentInc as IncidentRow, typedRep),
       },
-      { status: 200 }
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err) {
     return NextResponse.json(

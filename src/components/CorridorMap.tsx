@@ -78,6 +78,14 @@ export default function CorridorMap({
 
     const boundsPoints: L.LatLngExpression[] = [[crashLat, crashLng]];
 
+    const crashPopup = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = 'Crash Site';
+    crashPopup.append(
+      title, document.createElement('br'), locationLabel, document.createElement('br'),
+      `${crashLat.toFixed(4)}, ${crashLng.toFixed(4)}`,
+    );
+
     // Crash pin with permanent readable label
     L.marker([crashLat, crashLng], {
       icon: makePinIcon('#b91c1c', 'SOS', 34),
@@ -89,9 +97,7 @@ export default function CorridorMap({
         offset: [0, -18],
         className: 'gh-map-label',
       })
-      .bindPopup(
-        `<strong>Crash Site</strong><br/>${locationLabel}<br/>${crashLat.toFixed(4)}, ${crashLng.toFixed(4)}`
-      )
+      .bindPopup(crashPopup)
       .addTo(group);
 
     // Nearest baseline dashed crimson route (when different from recommended)

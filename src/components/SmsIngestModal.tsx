@@ -5,7 +5,6 @@ import { CheckCircle2, MessageSquareWarning, Send, X } from 'lucide-react';
 import { decodeSmsPayload } from '../lib/smsPayload';
 import { evaluateTriage } from '../lib/triageEngine';
 import { authFetch } from '../lib/authClient';
-import type { TrafficRegime } from '../types';
 import type { IncidentRow } from '../types/db';
 
 interface SmsIngestModalProps {
@@ -25,7 +24,6 @@ const SAMPLE_RURAL_SMS =
 export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProps) {
   const [rawSms, setRawSms] = useState('');
   const [locationLabel, setLocationLabel] = useState('');
-  const [trafficRegime, setTrafficRegime] = useState<TrafficRegime>('FREE_FLOW');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -56,7 +54,6 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
         body: JSON.stringify({
           rawSms: rawSms.trim(),
           locationLabel: locationLabel.trim(),
-          trafficRegime,
         }),
       });
       const data = await res.json();
@@ -93,8 +90,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
             <div>
               <h2 className="text-sm font-bold text-slate-950">Inbound 2G SMS Fallback Decoder</h2>
               <p className="text-sm text-slate-500">
-                Decode a compact <code className="font-mono">GH1|...</code> SMS into live ETDC
-                routing.
+                Decode a compact <code className="font-mono">GH1|...</code> SMS and queue it for dispatcher review.
               </p>
             </div>
           </div>
@@ -193,7 +189,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
             </div>
           )}
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div>
             <div>
               <label
                 htmlFor="sms-location-label"
@@ -206,26 +202,13 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
                 type="text"
                 value={locationLabel}
                 onChange={(e) => setLocationLabel(e.target.value)}
+                maxLength={200}
                 placeholder="e.g. Doddaballapur SH-9 KM 14"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-950"
               />
             </div>
 
-            <div>
-              <label htmlFor="sms-traffic" className="mb-1 block text-sm font-semibold text-slate-700">
-                Traffic Assumption
-              </label>
-              <select
-                id="sms-traffic"
-                value={trafficRegime}
-                onChange={(e) => setTrafficRegime(e.target.value as TrafficRegime)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"
-              >
-                <option value="FREE_FLOW">Free Flow (1.0x)</option>
-                <option value="MODERATE">Moderate (1.25x)</option>
-                <option value="PEAK_CONGESTION">Peak Congestion (1.55x)</option>
-              </select>
-            </div>
+
           </div>
 
           {submitError && (
@@ -249,7 +232,7 @@ export function SmsIngestModal({ open, onClose, onIngested }: SmsIngestModalProp
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
-              {submitting ? 'Ingesting...' : 'Ingest Into 108 Dispatch'}
+              {submitting ? 'Queuing…' : 'Queue for dispatcher review'}
             </button>
           </div>
         </div>

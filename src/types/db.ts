@@ -50,7 +50,8 @@ export interface IncidentRow {
   triage_score: number;
   triage_reasons: string[];
   sms_payload: string;
-  status: 'triaged' | 'dispatched' | 'en_route' | 'handed_over';
+  status: 'triaged' | 'dispatched' | 'en_route' | 'handed_over' | 'dismissed';
+  dispatcher_confirmation_required: boolean;
   selected_hospital_id: string | null;
   nearest_hospital_id: string | null;
   recommended_etdc_min: number | null;

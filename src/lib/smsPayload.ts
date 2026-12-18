@@ -88,10 +88,11 @@ export function decodeSmsPayload(raw: string): DecodedSmsPayload {
     throw new Error('Missing incident code in SMS payload.');
   }
 
-  const [latStr, lngStr] = coords.split(',');
-  const lat = Number(latStr);
-  const lng = Number(lngStr);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+  const coordinateFields = coords.split(',');
+  const [latStr, lngStr] = coordinateFields;
+  const lat = latStr?.trim() ? Number(latStr) : Number.NaN;
+  const lng = lngStr?.trim() ? Number(lngStr) : Number.NaN;
+  if (coordinateFields.length !== 2 || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     throw new Error(`Invalid coordinates in SMS payload: ${coords}`);
   }
 

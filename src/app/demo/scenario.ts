@@ -42,6 +42,7 @@ export function createDemoIncident(createdAt: string): IncidentRow {
       recommendedHospitalCode: recommendedHospital.hospital.code,
     }),
     status: 'triaged',
+    dispatcher_confirmation_required: false,
     selected_hospital_id: null,
     nearest_hospital_id: nearestHospital.hospital.code,
     recommended_etdc_min: recommendedHospital.etdcMin,

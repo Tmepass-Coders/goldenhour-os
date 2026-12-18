@@ -56,7 +56,7 @@ export interface ReportStrings {
   airwayOptions: Record<AirwayState, { title: string; desc: string }>;
   mechanismOptions: Record<CrashMechanism, string>;
   trafficOptions: Record<TrafficRegime, string>;
-  statusLabels: Record<'triaged' | 'dispatched' | 'en_route' | 'handed_over', string>;
+  statusLabels: Record<'triaged' | 'dispatched' | 'en_route' | 'handed_over' | 'dismissed', string>;
 }
 
 export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
@@ -143,6 +143,7 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
       PEAK_CONGESTION: 'Heavy jam / rush hour',
     },
     statusLabels: {
+      dismissed: 'Dispatcher dismissed this report.',
       triaged: 'Received by 108 Dispatch (Selecting Best Trauma Hospital)',
       dispatched: 'Ambulance & Trauma Hospital Assigned',
       en_route: 'Ambulance En Route to Hospital',
@@ -232,6 +233,7 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
       PEAK_CONGESTION: 'ತೀವ್ರ ಟ್ರಾಫಿಕ್ ಜಾಮ್',
     },
     statusLabels: {
+      dismissed: 'ಡಿಸ್ಪ್ಯಾಚರ್ ಈ ವರದಿಯನ್ನು ಮುಚ್ಚಿದ್ದಾರೆ.',
       triaged: '108 ಡಿಸ್ಪ್ಯಾಚ್ ಸ್ವೀಕರಿಸಿದೆ (ಸೂಕ್ತ ಟ್ರಾಮಾ ಆಸ್ಪತ್ರೆ ಆಯ್ಕೆ ನಡೆಯುತ್ತಿದೆ)',
       dispatched: 'ಆಂಬ್ಯುಲೆನ್ಸ್ ಮತ್ತು ಟ್ರಾಮಾ ಆಸ್ಪತ್ರೆ ನಿಗದಿಯಾಗಿದೆ',
       en_route: 'ಆಂಬ್ಯುಲೆನ್ಸ್ ಆಸ್ಪತ್ರೆಗೆ ಸಾಗುತ್ತಿದೆ',
@@ -321,6 +323,7 @@ export const REPORT_STRINGS: Record<ReportLanguage, ReportStrings> = {
       PEAK_CONGESTION: 'भारी जाम / भीड़भाड़',
     },
     statusLabels: {
+      dismissed: 'डिस्पैचर ने इस रिपोर्ट को बंद कर दिया है।',
       triaged: '108 डिस्पैच को प्राप्त (उपयुक्त ट्रॉमा अस्पताल चुना जा रहा है)',
       dispatched: 'एम्बुलेंस और ट्रॉमा अस्पताल निर्धारित',
       en_route: 'एम्बुलेंस अस्पताल के रास्ते में है',

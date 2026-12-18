@@ -9,7 +9,7 @@ import type {
   TriageLevel,
   TriageResult,
 } from '../types';
-import type { EscalationEntry } from '../types/db';
+import type { EscalationEntry, IncidentRow } from '../types/db';
 
 /**
  * Engineering parameters for spatiotemporal duplicate-report clustering.
@@ -58,7 +58,7 @@ const LEVEL_SEVERITY_RANK: Record<TriageLevel, number> = {
 export interface MergeCandidateIncident {
   id: string;
   incident_code: string;
-  status: 'triaged' | 'dispatched' | 'en_route' | 'handed_over';
+  status: IncidentRow['status'];
   crash_lat: number;
   crash_lng: number;
   created_at: string;
@@ -72,8 +72,8 @@ export interface MergeCandidateIncident {
   escalation_log?: EscalationEntry[];
 }
 
-export interface DuplicateMatchResult {
-  candidate: MergeCandidateIncident;
+export interface DuplicateMatchResult<T extends MergeCandidateIncident> {
+  candidate: T;
   distanceMeters: number;
   ageMinutes: number;
 }
@@ -81,14 +81,14 @@ export interface DuplicateMatchResult {
 /**
  * Finds the closest open incident within <= 300 m and <= 10 min of the incoming report.
  */
-export function findDuplicateIncident(params: {
+export function findDuplicateIncident<T extends MergeCandidateIncident>(params: {
   crashLat: number;
   crashLng: number;
   reportedAtMs: number;
-  candidates: MergeCandidateIncident[];
+  candidates: T[];
   maxDistanceMeters?: number;
   maxWindowMinutes?: number;
-}): DuplicateMatchResult | null {
+}): DuplicateMatchResult<T> | null {
   const {
     crashLat,
     crashLng,
@@ -99,7 +99,7 @@ export function findDuplicateIncident(params: {
   } = params;
 
   const openSet = new Set<string>(DUPLICATE_MERGE_CONFIG.openStatuses);
-  let best: DuplicateMatchResult | null = null;
+  let best: DuplicateMatchResult<T> | null = null;
 
   for (const candidate of candidates) {
     if (!openSet.has(candidate.status)) continue;
@@ -111,9 +111,7 @@ export function findDuplicateIncident(params: {
     // Allow minor clock skew (-1 min) while enforcing <= maxWindowMinutes
     if (ageMinutes < -1 || ageMinutes > maxWindowMinutes) continue;
 
-    const distanceMeters = Math.round(
-      haversineKm(crashLat, crashLng, candidate.crash_lat, candidate.crash_lng) * 1000
-    );
+    const distanceMeters = haversineKm(crashLat, crashLng, candidate.crash_lat, candidate.crash_lng) * 1000;
     if (distanceMeters > maxDistanceMeters) continue;
 
     if (
@@ -124,7 +122,7 @@ export function findDuplicateIncident(params: {
       best = {
         candidate,
         distanceMeters,
-        ageMinutes: Math.max(0, Math.round(ageMinutes * 10) / 10),
+        ageMinutes: Math.max(0, ageMinutes),
       };
     }
   }

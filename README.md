@@ -25,8 +25,8 @@ From the home page, choose **Run guided demo**, or open `/demo`. The walkthrough
 ```mermaid
 flowchart LR
     A["Bystander<br/>Four observations + confirmed location"]
-    B["Public report API<br/>Rate limit, merge duplicates, keep highest severity"]
-    C["Dispatch<br/>Compare hospital estimates and choose a destination"]
+    B["Public report API<br/>Rate limit, merge duplicates, queue for review"]
+    C["Dispatch<br/>Confirm the report, then compare hospital estimates"]
     D["Receiving ER<br/>Countdown, checklist, mock handover"]
     E["Hospital admin<br/>ER load, ICU beds, trauma resources"]
     F["On-device queue<br/>Retry on reconnect or copy the SMS code"]
@@ -34,7 +34,7 @@ flowchart LR
     E --> C
     A -->|"Weak or unavailable data"| F
     F -->|"Sync when online"| B
-    F -->|"Manual SMS code entry"| C
+    F -->|"Manual SMS code entry"| B
 ```
 
 | Workspace | What it does |
@@ -55,7 +55,7 @@ ETDC = travel ETA + ER congestion + trauma capability gap
 
 Travel estimates use a [corridor road-time table](src/data/corridorRoutes.ts) and a straight-line distance fallback adjusted for road distance and traffic. The [triage rules](src/config/triage.ts) assign an L1, L2, or L3 requirement from the four reported observations. The [routing engine](src/lib/routingEngine.ts) can downgrade an effective trauma tier when a critical resource is unavailable. Dispatch flags stale hospital status and [excludes unverified claims](docs/data-freshness.md) when a facility with usable data is available. An L1 safeguard prioritizes eligible tier matches and warns dispatch when a lower-tier recommendation is shown. A dispatcher can see each score component and a prototype stabilize-first advisory when the scenario triggers one.
 
-After the app has cached its public screens, the reporter can open on a weak or absent data connection. A confirmed report can be stored on the device for later sync or copied as a one-segment GSM-7 code for manual entry in the dispatch demo. The backend checks whether repeat reports fall within 300 metres and 10 minutes of an open case, then merges eligible reports and keeps the highest severity observed. A token-scoped receipt tracks the submitted report.
+After the app has cached its public screens, the reporter can open on a weak or absent data connection. A confirmed report can be stored on the device for later sync or copied as a one-segment GSM-7 code for manual entry in the dispatch demo. The backend checks whether repeat reports fall within 300 metres and 10 minutes of an open case, then merges eligible reports and keeps the highest severity observed. A token-scoped receipt tracks the submitted report. Web and SMS reports require dispatcher confirmation before hospital routing. A separate dispatch action sends the assigned ER a mock handover.
 
 ## Simulation results
 
@@ -94,7 +94,7 @@ Open `http://localhost:3000/demo` for the guided demo. The landing page and guid
 ### Enable the server-backed workspaces
 
 1. Create a Supabase project and copy [`.env.example`](.env.example) to `.env.local`. Fill in the Supabase and demo account values. Keep the service-role key and demo passwords server-side.
-2. In the Supabase SQL Editor, run the files in [`supabase/migrations`](supabase/migrations) in numeric order from `001` through `005`.
+2. In the Supabase SQL Editor, run the files in [`supabase/migrations`](supabase/migrations) in numeric order from `001` through `006`.
 3. Seed the corridor hospitals and demo accounts, then start or restart the app.
 
 ```sh
@@ -137,6 +137,7 @@ Ask a dispatcher or ER staff member to review the mock packet for missing inform
 
 - [Idea submission and background evidence](idea_document.md)
 - [Full simulation and test report](evaluation.md)
+- [Responsible design and dispatcher review](docs/responsible-design.md)
 - [Pitch deck script](pitch_deck_content.md)
 - Built with Next.js, React, TypeScript, Tailwind CSS, Supabase and Vitest. Maps use Leaflet and © OpenStreetMap contributors.
 - Google Gemini assisted the original development. Codex assisted the redesign and guided demo.

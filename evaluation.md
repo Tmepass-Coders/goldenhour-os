@@ -6,7 +6,7 @@
 
 ## 1. Automated Unit Test Verification (`npm test`)
 
-Vitest covers **49 tests** in five suites.
+Vitest covers **55 tests** in six suites.
 
 | Test File / Suite | Tests | Verified Behaviors |
 | :--- | :---: | :--- |
@@ -17,6 +17,7 @@ Vitest covers **49 tests** in five suites.
 | `tests/stage3.test.ts` — Staleness, Asset Downgrades, Stabilize-First, Countdown & PRNG | **12** | Staleness tiers (`<=2h: 0m`, `2–4h: +6m`, `>4h: +15m UNVERIFIED`); 5h-stale nearest L1 auto-diversion to fresh L1; Neurosurgery OFF (`L1 -> L2`) diversion; CT Scan OFF (`L1 -> L3`) & 24x7 OT OFF (`L2 -> L3`) downgrades; exact additive sum of explainability components to `etdcMin`; ±50% scaling of staleness weights; ER countdown anchor stability (`dispatched_at` ignoring `updated_at`); Two-Stage Stabilize-First advisory trigger & non-trigger guards; deterministic seeded PRNG (`seed=2027`). |
 | `tests/demoBenchmark.test.ts` — Guided Demo and Baseline Comparison | **3** | A single incident ID and an anchored ETA reach the mock ER packet. The closest-capable policy uses road distance and identifies when no tier match exists. |
 | `tests/routingSafeguards.test.ts` — L1 Safeguard and Freshness Gate | **6** | Inclusive operational penalty limit, explicit exception, precise age boundaries, exclusion and unverified fallback. |
+| `tests/reportReview.test.ts` — Public Intake and Review | **6** | Per-IP HTTP throttling, intake with no hospital routing or ER writes, authenticated dispatch review gate, review-version check, SMS coordinate validation, and exact duplicate boundaries. |
 
 ---
 

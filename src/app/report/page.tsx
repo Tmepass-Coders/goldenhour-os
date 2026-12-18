@@ -44,7 +44,8 @@ interface ScopedReceipt {
   reportCode: string;
   reporterToken: string;
   incidentCode: string;
-  incidentStatus: 'triaged' | 'dispatched' | 'en_route' | 'handed_over';
+  incidentStatus: 'triaged' | 'dispatched' | 'en_route' | 'handed_over' | 'dismissed';
+  dispatcherConfirmationRequired?: boolean;
   triageLevel: 'L1' | 'L2' | 'L3';
   mergedIntoExisting: boolean;
   triggeredEscalation: boolean;
@@ -82,6 +83,8 @@ const WIZARD_LABELS: Record<
     dayControl: string;
     prototype: string;
     privacy: string;
+    reviewPending: string;
+    locationNote: string;
     answerRequired: string;
     answered: string;
     locationRequired: string;
@@ -107,6 +110,8 @@ const WIZARD_LABELS: Record<
     dayControl: 'Turn off low-glare mode',
     prototype: 'Prototype · Simulated data',
     privacy: 'No login or personal details required.',
+    reviewPending: 'Report received. Waiting for dispatcher confirmation.',
+    locationNote: 'Use road or landmark details only. Leave out names and phone numbers.',
     answerRequired: 'Choose an answer to continue.',
     answered: 'Answered',
     locationRequired: 'Use GPS or select a corridor landmark. Add details to describe the spot.',
@@ -136,6 +141,8 @@ const WIZARD_LABELS: Record<
     dayControl: 'ಕಡಿಮೆ ಬೆಳಕಿನ ಮೋಡ್ ಆಫ್ ಮಾಡಿ',
     prototype: 'ಪ್ರೋಟೋಟೈಪ್ · ಅನುಕರಿಸಿದ ಡೇಟಾ',
     privacy: 'ಲಾಗಿನ್ ಅಥವಾ ವೈಯಕ್ತಿಕ ವಿವರಗಳ ಅಗತ್ಯವಿಲ್ಲ.',
+    reviewPending: 'ವರದಿಯನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ. ಡಿಸ್ಪ್ಯಾಚರ್ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ.',
+    locationNote: 'ರಸ್ತೆ ಅಥವಾ ಸ್ಥಳದ ವಿವರಗಳನ್ನು ಮಾತ್ರ ಬಳಸಿ. ಹೆಸರು ಅಥವಾ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ಸೇರಿಸಬೇಡಿ.',
     answerRequired: 'ಮುಂದುವರಿಯಲು ಉತ್ತರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
     answered: 'ಉತ್ತರಿಸಲಾಗಿದೆ',
     locationRequired: 'GPS ಬಳಸಿ ಅಥವಾ ಹೆದ್ದಾರಿಯ ಗುರುತನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಸ್ಥಳದ ವಿವರಗಳನ್ನು ಸೇರಿಸಿ.',
@@ -165,6 +172,8 @@ const WIZARD_LABELS: Record<
     dayControl: 'कम रोशनी वाला मोड बंद करें',
     prototype: 'प्रोटोटाइप · सिम्युलेटेड डेटा',
     privacy: 'लॉगिन या निजी जानकारी की ज़रूरत नहीं है।',
+    reviewPending: 'रिपोर्ट मिल गई है। डिस्पैचर की पुष्टि का इंतज़ार है।',
+    locationNote: 'केवल सड़क या लैंडमार्क का विवरण दें। नाम और फ़ोन नंबर छोड़ दें।',
     answerRequired: 'आगे बढ़ने के लिए एक जवाब चुनें।',
     answered: 'जवाब दिया गया',
     locationRequired: 'GPS का उपयोग करें या कॉरिडोर का कोई स्थान चुनें। जगह का विवरण जोड़ें।',
@@ -262,7 +271,7 @@ export default function PublicReporterPage() {
 
   // Auto-poll scoped receipt every 8s while online and active so bystander screen updates live
   useEffect(() => {
-    if (!activeReceipt || isOfflineEffective || activeReceipt.incidentStatus === 'handed_over') {
+    if (!activeReceipt || isOfflineEffective || ['handed_over', 'dismissed'].includes(activeReceipt.incidentStatus)) {
       return;
     }
     const code = activeReceipt.reportCode;
@@ -647,10 +656,12 @@ export default function PublicReporterPage() {
                 <div>
                   <p className="text-sm font-semibold text-slate-500">{t.receiptStatus}</p>
                   <p className="mt-1 text-sm font-bold text-emerald-900">
-                    {t.statusLabels[activeReceipt.incidentStatus]}
+                    {activeReceipt.dispatcherConfirmationRequired && activeReceipt.incidentStatus === 'triaged'
+                      ? w.reviewPending
+                      : t.statusLabels[activeReceipt.incidentStatus]}
                   </p>
                   <ol className="mt-3 grid grid-cols-4 gap-2">
-                    {w.statusSteps.map((st, idx) => {
+                    {activeReceipt.incidentStatus !== 'dismissed' && w.statusSteps.map((st, idx) => {
                       const done = idx <= currentStatusIndex;
                       return (
                         <li key={st.key} className="space-y-1.5">
@@ -915,8 +926,10 @@ export default function PublicReporterPage() {
                             setLocationLabel(e.target.value);
                             setLocationConfirmed(false);
                           }}
+                          aria-describedby="pub-location-note"
                           className="gh-field text-sm"
                         />
+                        <p id="pub-location-note" className="mt-1 text-xs text-[var(--gh-muted)]">{w.locationNote}</p>
                       </div>
                       <div>
                         <label

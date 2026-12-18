@@ -87,6 +87,7 @@ interface DispatchViewProps {
   incidents: IncidentRow[];
   selectedIncidentId: string | null;
   onSelectIncident: (id: string) => void;
+  onReviewReport: (incident: IncidentRow, action: 'confirm' | 'dismiss') => Promise<void>;
   hospitals: HospitalRow[];
   overrides: DispatchOverrideRow[];
   onConfirmDispatch: (params: {
@@ -107,6 +108,7 @@ export function DispatchView({
   incidents,
   selectedIncidentId,
   onSelectIncident,
+  onReviewReport,
   hospitals,
   overrides,
   onConfirmDispatch,
@@ -118,6 +120,7 @@ export function DispatchView({
   const [internalTrafficRegime, setInternalTrafficRegime] = useState<TrafficRegime>('MODERATE');
   const trafficRegime = activeTrafficRegime ?? internalTrafficRegime;
   const setTrafficRegime = onTrafficRegimeChange ?? setInternalTrafficRegime;
+  const [reviewing, setReviewing] = useState(false);
   const [dispatchingId, setDispatchingId] = useState<string | null>(null);
   const [updatingHospId, setUpdatingHospId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -143,7 +146,8 @@ export function DispatchView({
   );
 
   const liveDecision = useMemo(() => {
-    if (!activeIncident || hospitals.length === 0) return null;
+    if (!activeIncident || activeIncident.dispatcher_confirmation_required !== false ||
+        activeIncident.status === 'dismissed' || hospitals.length === 0) return null;
     return rankHospitalsForCrash({
       crashLat: activeIncident.crash_lat,
       crashLng: activeIncident.crash_lng,
@@ -175,7 +179,7 @@ export function DispatchView({
     overrideReasonCode?: OverrideReasonCode;
     overrideNotes?: string;
   }) {
-    if (!activeIncident) return;
+    if (!activeIncident || activeIncident.dispatcher_confirmation_required !== false) return;
     setBanner(null);
     setDispatchingId(params.hospitalId);
     try {
@@ -221,7 +225,7 @@ export function DispatchView({
     }
   }
 
-  if (!activeIncident || !liveDecision) {
+  if (!activeIncident) {
     return (
       <div className="gh-panel px-5 py-12 text-center">
         <span className="gh-demo-icon mx-auto mb-4"><Radio size={20} aria-hidden="true" /></span>
@@ -233,18 +237,7 @@ export function DispatchView({
     );
   }
 
-  const near = liveDecision.nearestHospital;
-  const rec = liveDecision.recommendedHospital;
-  const recRow = rec.hospital as HospitalRow;
-  const reportCount = activeIncident.report_count ?? 1;
-  const escalations = Array.isArray(activeIncident.escalation_log)
-    ? activeIncident.escalation_log
-    : [];
-  const goldenHour = formatElapsed(activeIncident.created_at, nowMs);
-
-  return (
-    <div className="grid gap-5 xl:grid-cols-12">
-      {/* LEFT RAIL: Clean Incident Queue List (3 cols on xl) */}
+  const incidentQueue = (
       <aside className="xl:col-span-3">
         <div className="gh-panel overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-[var(--gh-border)] px-4 py-3.5">
@@ -261,7 +254,11 @@ export function DispatchView({
                 <button
                   key={inc.id}
                   type="button"
-                  onClick={() => onSelectIncident(inc.id)}
+                  onClick={() => {
+                    setBanner(null);
+                    setPendingOverride(null);
+                    onSelectIncident(inc.id);
+                  }}
                   aria-pressed={selected}
                   className={`relative flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors ${
                     selected ? 'bg-[#fff1d8]' : 'hover:bg-[#f5f4ed]'
@@ -285,7 +282,9 @@ export function DispatchView({
                       {inc.location_label}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-xs text-slate-500">
-                      <span className="uppercase">{inc.status.replaceAll('_', ' ')}</span>
+                      <span className="uppercase">
+                        {inc.dispatcher_confirmation_required ? 'Pending review' : inc.status.replaceAll('_', ' ')}
+                      </span>
                       <span>•</span>
                       <span>{incElapsed.text}</span>
                       {incCount > 1 && (
@@ -306,6 +305,72 @@ export function DispatchView({
           </div>
         </div>
       </aside>
+  );
+
+  if (!liveDecision) {
+    const dismissed = activeIncident.status === 'dismissed';
+    const needsReview = activeIncident.dispatcher_confirmation_required !== false && !dismissed;
+    const reviewReport = async (action: 'confirm' | 'dismiss') => {
+      setReviewing(true);
+      setBanner(null);
+      try {
+        await onReviewReport(activeIncident, action);
+      } catch (err) {
+        setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Unable to record review.' });
+      } finally {
+        setReviewing(false);
+      }
+    };
+
+    return (
+      <div className="grid gap-5 xl:grid-cols-12">
+        {incidentQueue}
+        <section className="gh-panel space-y-4 p-5 xl:col-span-9">
+          <div>
+            <p className="font-mono text-xs text-slate-600">{activeIncident.incident_code}</p>
+            <h2 className="text-xl font-bold">
+              {dismissed ? 'Report dismissed' : needsReview ? 'Dispatcher confirmation required' : 'Hospital registry unavailable'}
+            </h2>
+          </div>
+          <p className="font-semibold">{activeIncident.location_label}</p>
+          <p className="text-sm text-slate-700">
+            {activeIncident.crash_lat.toFixed(4)}, {activeIncident.crash_lng.toFixed(4)} · {activeIncident.report_count ?? 1} report(s) ·
+            {' '}SIM {activeIncident.triage_level} · AVPU {activeIncident.avpu} · {activeIncident.bleeding.replaceAll('_', ' ')} bleeding
+            {' '}· airway {activeIncident.airway.replaceAll('_', ' ')} · {activeIncident.mechanism.replaceAll('_', ' ')}
+          </p>
+          {needsReview && (
+            <>
+              <p className="text-sm text-slate-700">Verify the crash location and observations before opening hospital routing. A separate dispatch action sends the mock ER handover.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={reviewing} onClick={() => void reviewReport('confirm')} className="gh-button gh-button-gold">
+                  Confirm report and show routing
+                </button>
+                {activeIncident.status === 'triaged' && (
+                  <button type="button" disabled={reviewing} onClick={() => void reviewReport('dismiss')} className="gh-button gh-button-light">
+                    Dismiss report
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {banner && <p role="alert" className="text-sm font-semibold text-red-800">{banner.text}</p>}
+        </section>
+      </div>
+    );
+  }
+
+  const near = liveDecision.nearestHospital;
+  const rec = liveDecision.recommendedHospital;
+  const recRow = rec.hospital as HospitalRow;
+  const reportCount = activeIncident.report_count ?? 1;
+  const escalations = Array.isArray(activeIncident.escalation_log)
+    ? activeIncident.escalation_log
+    : [];
+  const goldenHour = formatElapsed(activeIncident.created_at, nowMs);
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-12">
+      {incidentQueue}
 
       {/* RIGHT WORKSPACE: Map-First Command View (9 cols on xl) */}
       <div className="space-y-4 xl:col-span-9">

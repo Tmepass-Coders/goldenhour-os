@@ -178,6 +178,16 @@ export default function OpsDispatchPage() {
     }
   }
 
+  async function handleReviewReport(incident: IncidentRow, action: 'confirm' | 'dismiss') {
+    const res = await authFetch('/api/dispatch', {
+      method: 'PATCH',
+      body: JSON.stringify({ incidentId: incident.id, action, updatedAt: incident.updated_at }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to record report review.');
+    setIncidents((prev) => prev.map((item) => item.id === incident.id ? data.incident : item));
+  }
+
   async function handleConfirmDispatch(params: {
     incidentId: string;
     hospitalId: string;
@@ -396,6 +406,10 @@ export default function OpsDispatchPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">{dispatchActions}</div>
         </div>
+        <p className="gh-panel mb-4 p-3 text-sm text-slate-700">
+          <strong>Decision support only.</strong> Dispatchers confirm reports, review hospital options, and authorize mock handovers.
+          Hospital data is simulated. In a real emergency, call 108.
+        </p>
         {notice && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-950">
             <span>{notice}</span>
@@ -426,6 +440,7 @@ export default function OpsDispatchPage() {
           incidents={incidents}
           selectedIncidentId={selectedIncidentId}
           onSelectIncident={setSelectedIncidentId}
+          onReviewReport={handleReviewReport}
           hospitals={hospitals}
           overrides={overrides}
           onConfirmDispatch={handleConfirmDispatch}
@@ -445,7 +460,7 @@ export default function OpsDispatchPage() {
           setNotice(
             merged
               ? `2G SMS (${reportCode}) merged into ${incident.incident_code} (${incident.report_count} total reports)${escalated ? ' — severity escalated!' : ''}.`
-              : `2G SMS (${reportCode}) decoded into incident ${incident.incident_code} (${incident.triage_level}).`
+              : `2G SMS (${reportCode}) queued as ${incident.incident_code} for dispatcher review.`
           );
         }}
       />

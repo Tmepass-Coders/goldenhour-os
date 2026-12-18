@@ -5,7 +5,6 @@ import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { rankHospitalsForCrash } from '../../../lib/routingEngine';
 import type { TrafficRegime } from '../../../types';
 import type {
-  DispatchOverrideRow,
   HospitalRow,
   IncidentRow,
   OverrideReasonCode,
@@ -13,6 +12,42 @@ import type {
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const VALID_TRAFFIC = new Set<TrafficRegime>(['FREE_FLOW', 'MODERATE', 'PEAK_CONGESTION']);
+const OPEN_STATUSES = ['triaged', 'dispatched', 'en_route'];
+
+export async function PATCH(request: Request) {
+  const auth = await requireOfficial(request, ['dispatch']);
+  if (!auth.ok) return auth.response;
+
+  const body = await request.json().catch(() => null);
+  const incidentId = String(body?.incidentId ?? '');
+  const action = body?.action;
+  const version = body?.updatedAt;
+  if (!UUID_REGEX.test(incidentId) || !['confirm', 'dismiss'].includes(action) ||
+      typeof version !== 'string' || !Number.isFinite(Date.parse(version))) {
+    return NextResponse.json({ error: 'Incident, review action, and displayed version are required.' }, { status: 400 });
+  }
+
+  const statuses = action === 'dismiss' ? ['triaged'] : OPEN_STATUSES;
+  const { data, error } = await getSupabaseAdmin().from('incidents')
+    .update({
+      dispatcher_confirmation_required: false,
+      dispatcher_reviewed_at: new Date().toISOString(),
+      dispatcher_reviewed_by: auth.official.userId,
+      ...(action === 'dismiss' ? { status: 'dismissed', selected_hospital_id: null } : {}),
+    })
+    .eq('id', incidentId)
+    .eq('updated_at', version)
+    .eq('dispatcher_confirmation_required', true)
+    .in('status', statuses)
+    .select('*')
+    .maybeSingle();
+
+  if (error) return NextResponse.json({ error: 'Unable to record dispatcher review.' }, { status: 500 });
+  if (!data) return NextResponse.json({ error: 'The report changed. Review its latest details.' }, { status: 409 });
+  return NextResponse.json({ incident: data });
+}
 
 const VALID_OVERRIDE_REASONS = new Set<OverrideReasonCode>([
   'ROAD_BLOCKED',
@@ -48,20 +83,24 @@ export async function POST(request: Request) {
 
     const supabase = getSupabaseAdmin();
 
-    const [{ data: incident, error: incErr }, { data: hospitals, error: hospErr }] =
-      await Promise.all([
-        supabase.from('incidents').select('*').eq('id', incidentId).single(),
-        supabase.from('hospitals').select('*'),
-      ]);
-
+    if (!VALID_TRAFFIC.has(trafficRegime)) {
+      return NextResponse.json({ error: 'Invalid traffic regime.' }, { status: 400 });
+    }
+    const { data: incident, error: incErr } = await supabase.from('incidents')
+      .select('*').eq('id', incidentId).single();
     if (incErr || !incident) {
       return NextResponse.json({ error: 'Incident not found.' }, { status: 404 });
     }
-    if (hospErr || !hospitals) {
-      return NextResponse.json({ error: 'Failed to load hospitals.' }, { status: 500 });
-    }
 
     const typedIncident = incident as IncidentRow;
+    if (typedIncident.dispatcher_confirmation_required !== false || !OPEN_STATUSES.includes(typedIncident.status)) {
+      return NextResponse.json({ error: 'Dispatcher confirmation required for this open incident.' }, { status: 409 });
+    }
+
+    const { data: hospitals, error: hospErr } = await supabase.from('hospitals').select('*');
+    if (hospErr || !hospitals?.length) {
+      return NextResponse.json({ error: 'Failed to load hospitals.' }, { status: 500 });
+    }
     const typedHospitals = hospitals as HospitalRow[];
     const targetHospital = typedHospitals.find((h) => h.id === hospitalId);
 
@@ -110,71 +149,39 @@ export async function POST(request: Request) {
 
     const mockPacket = buildMockHandoverPacket(typedIncident, targetHospital, dispatchedAtIso, selectedEval);
 
-    const { data: updatedIncident, error: updErr } = await supabase
-      .from('incidents')
-      .update({
-        status: 'dispatched',
+    const { data, error } = await supabase.rpc('commit_reviewed_dispatch', {
+      p_incident_id: incidentId,
+      p_expected_updated_at: typedIncident.updated_at,
+      p_assignment: {
         selected_hospital_id: targetHospital.id,
+        nearest_hospital_id: decision.nearestHospital.hospital.id,
+        corridor_zone: decision.matchedZoneId ?? 'HAVERSINE_FALLBACK',
         recommended_etdc_min: selectedEval?.etdcMin ?? typedIncident.recommended_etdc_min,
         nearest_etdc_min: decision.nearestHospital.etdcMin,
-      })
-      .eq('id', incidentId)
-      .select('*')
-      .single();
-
-    if (updErr) {
-      return NextResponse.json({ error: updErr.message }, { status: 500 });
-    }
-
-    const { data: handover, error: handErr } = await supabase
-      .from('handovers')
-      .upsert(
-        {
-          incident_id: incidentId,
-          hospital_id: targetHospital.id,
-          packet_type: 'PM_RAHAT_MOCK_PACKET',
-          is_mock: true,
-          eta_minutes: etaMinutes,
-          mock_packet_payload: mockPacket,
-          acknowledged_by_er: false,
-          acknowledged_at: null,
-        },
-        { onConflict: 'incident_id' }
-      )
-      .select('*')
-      .single();
-
-    if (handErr) {
-      return NextResponse.json({ error: handErr.message }, { status: 500 });
-    }
-
-    let overrideRecord: DispatchOverrideRow | null = null;
-    if (isOverride && overrideReasonCode) {
-      const { data: ovData, error: ovErr } = await supabase
-        .from('dispatch_overrides')
-        .insert({
-          incident_id: incidentId,
-          dispatcher_user_id: auth.official.userId,
-          recommended_hospital_id: recommendedRow.id,
-          chosen_hospital_id: targetHospital.id,
-          recommended_etdc_min: decision.recommendedHospital.etdcMin,
-          chosen_etdc_min: selectedEval?.etdcMin ?? etaMinutes,
-          reason_code: overrideReasonCode,
-          notes: overrideNotes,
-        })
-        .select('*')
-        .single();
-
-      if (ovErr) {
-        return NextResponse.json({ error: `Override audit log failed: ${ovErr.message}` }, { status: 500 });
-      }
-      overrideRecord = ovData as DispatchOverrideRow;
-    }
-
-    return NextResponse.json(
-      { incident: updatedIncident, handover, override: overrideRecord },
-      { status: 200 }
-    );
+        routing_snapshot: decision.rankedHospitals.slice(0, 6).map((item) => ({
+          hospital_id: item.hospital.id,
+          hospital_code: item.hospital.code,
+          hospital_name: item.hospital.name,
+          etdc_min: item.etdcMin,
+          travel_eta_min: item.travelEtaMin,
+          distance_km: item.distanceKm,
+          capability_match: item.capabilityMatch,
+        })),
+      },
+      p_eta_minutes: etaMinutes,
+      p_packet: mockPacket,
+      p_override: isOverride ? {
+        dispatcher_user_id: auth.official.userId,
+        recommended_hospital_id: recommendedRow.id,
+        recommended_etdc_min: decision.recommendedHospital.etdcMin,
+        chosen_etdc_min: selectedEval?.etdcMin ?? etaMinutes,
+        reason_code: overrideReasonCode,
+        notes: overrideNotes,
+      } : null,
+    });
+    if (error) return NextResponse.json({ error: 'Unable to record dispatch and mock handover.' }, { status: 500 });
+    if (!data) return NextResponse.json({ error: 'The incident changed. Review it before dispatching.' }, { status: 409 });
+    return NextResponse.json(data);
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unexpected dispatch error.' },
