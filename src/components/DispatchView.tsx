@@ -155,8 +155,9 @@ export function DispatchView({
       },
       hospitals,
       trafficRegime,
+      nowMs,
     });
-  }, [activeIncident, hospitals, trafficRegime]);
+  }, [activeIncident, hospitals, trafficRegime, nowMs]);
 
   const hospitalNameById = useMemo(
     () => new Map(hospitals.map((h) => [h.id, h.name])),
@@ -594,9 +595,9 @@ export function DispatchView({
                           {item.freshnessStatus !== 'FRESH' && (
                             <span className="inline-flex items-center gap-0.5 rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-900">
                               <Clock className="h-2.5 w-2.5" />
-                              {item.freshnessStatus === 'CRITICAL_STALE'
-                                ? `Call ER (+${item.stalenessPenaltyMin}m)`
-                                : `Stale (+${item.stalenessPenaltyMin}m)`}
+                              {item.freshnessStatus === 'UNVERIFIED'
+                                ? 'Unverified: call to confirm'
+                                : 'Stale: confirm by phone'}
                             </span>
                           )}
                         </div>
@@ -605,6 +606,9 @@ export function DispatchView({
                           {row.sim_er_load_pct}% · {row.sim_icu_beds_available} ICU · ETA{' '}
                           {item.travelEtaMin}m ·{' '}
                           <strong className="text-slate-950">{item.etdcMin}m ETDC</strong>
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Status age {item.statusAgeMinutes === null ? 'unknown' : `${item.statusAgeMinutes} min`}
                         </p>
                       </div>
 

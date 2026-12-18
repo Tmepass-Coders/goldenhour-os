@@ -109,6 +109,8 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   let stalenessDiversionCount = 0;
   let saturatedAllL1Count = 0;
   let l1SafeguardOverrides = 0;
+  let tierMissAfterFreshnessGate = 0;
+  let unverifiedFallbacks = 0;
   let legacyMisses = 0;
   const legacyMissDrivers = new Map<string, { total: number; l1: number }>();
 
@@ -185,6 +187,11 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
       legacyMisses += 1;
     }
     if (decision.l1SafeguardOverridden) l1SafeguardOverrides += 1;
+    if (decision.recommendedHospital.freshnessStatus === 'UNVERIFIED') unverifiedFallbacks += 1;
+    if (!decision.recommendedHospital.capabilityMatch && nearestCapable &&
+        !decision.rankedHospitals.some((hospital) => hospital.capabilityMatch && hospital.freshnessStatus !== 'UNVERIFIED')) {
+      tierMissAfterFreshnessGate += 1;
+    }
 
     strategies['Closest by road distance'].push(decision.nearestHospital);
     strategies['Closest capable by road distance'].push(nearestCapable ?? decision.nearestHospital);
@@ -254,10 +261,12 @@ function runMonteCarloBenchmark(draws = 500, seed = 2027) {
   console.log('| Benchmark metric | Simulated result |');
   console.log('| :--- | ---: |');
   console.log(`| No capable hospital (closest-capable policy fell back to closest) | ${pct(noCapableHospital)} (${noCapableHospital}/${draws}) |`);
+  console.log(`| Tier mismatch after excluding all matching facilities for unverified status | ${pct(tierMissAfterFreshnessGate)} (${tierMissAfterFreshnessGate}/${draws}) |`);
+  console.log(`| No usable status (unverified fallback) | ${pct(unverifiedFallbacks)} (${unverifiedFallbacks}/${draws}) |`);
   console.log(`| L1 safeguard exceptions | ${pct(l1SafeguardOverrides)} (${l1SafeguardOverrides}/${draws}) |`);
   console.log(`| No available tier match (availability baseline used its fallback) | ${pct(noAvailableCapableHospital)} (${noAvailableCapableHospital}/${draws}) |`);
   console.log(
-    `| Secondary Transfers Avoided | ${pct(avoidedTransfers)} (${avoidedTransfers}/${draws}) |`
+    `| Tier mismatch avoided compared with closest | ${pct(avoidedTransfers)} (${avoidedTransfers}/${draws}) |`
   );
   console.log(
     `| Simulated ETDC Saved (Mean / P50 / P90) | ${mean(savedEtdcList)} min / ${percentile(savedEtdcList, 50)} min / ${percentile(savedEtdcList, 90)} min |`
@@ -468,7 +477,7 @@ function main() {
   );
   console.log('| :--- | :--- | :--- | :--- |');
   console.log(
-    `| S1. Stale Hospital Data (>4h) | Sparsh 5h stale (+15m -> ${sparshStaleEtdc.toFixed(1)}m) | ${staleSparshDec.recommendedHospital.hospital.name} (${staleSparshDec.recommendedHospital.etdcMin.toFixed(1)}m) | Auto-diverted from stale L1 to fresh L1 |`
+    `| S1. Stale Hospital Data (>4h) | Sparsh 5h stale (+15m -> ${sparshStaleEtdc.toFixed(1)}m) | ${staleSparshDec.recommendedHospital.hospital.name} (${staleSparshDec.recommendedHospital.etdcMin.toFixed(1)}m) | Excluded unverified L1 and recommended a fresh L1 |`
   );
   console.log(
     `| S2. Neurosurgery Down | Sparsh EFF L1->L2 (+24m -> ${sparshNoNeuroEtdc.toFixed(1)}m) | ${noNeuroDec.recommendedHospital.hospital.name} (${noNeuroDec.recommendedHospital.etdcMin.toFixed(1)}m) | Auto-diverted to full L1 with neurosurgery |`

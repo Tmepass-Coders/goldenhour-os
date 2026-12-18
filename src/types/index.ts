@@ -21,7 +21,7 @@ export type CrashMechanism =
 
 export type OfficialRole = 'dispatch' | 'er_desk' | 'hospital_admin';
 export type ReportLanguage = 'en' | 'kn' | 'hi';
-export type FreshnessStatus = 'FRESH' | 'STALE' | 'CRITICAL_STALE';
+export type FreshnessStatus = 'FRESH' | 'STALE' | 'UNVERIFIED';
 
 export interface HospitalCapabilities {
   ct_scan: boolean;
@@ -117,7 +117,7 @@ export interface HospitalRouteEvaluation {
   effectiveTraumaLevel: TraumaLevelNum;
   capabilityDowngraded: boolean;
   missingCriticalAssets: string[];
-  statusAgeMinutes: number;
+  statusAgeMinutes: number | null;
   freshnessStatus: FreshnessStatus;
   capabilityMatch: boolean;
   isOverloaded: boolean;

@@ -17,7 +17,7 @@ import { SEED_HOSPITALS } from '../supabase/seed';
 const NOW_MS = Date.parse('2026-12-12T20:00:00.000Z');
 
 describe('Stage 3 — Data Freshness (Staleness), Capability Asset Downgrade & Explainability', () => {
-  it('29. applies 0m for <=2h FRESH, +6m for 2-4h STALE, and +15m for >4h CRITICAL_STALE', () => {
+  it('29. applies 0m for <=2h FRESH, +6m for 2-4h STALE, and +15m for >4h UNVERIFIED', () => {
     const fresh = computeStalenessPenalty(
       new Date(NOW_MS - 30 * 60_000).toISOString(),
       NOW_MS
@@ -36,7 +36,7 @@ describe('Stage 3 — Data Freshness (Staleness), Capability Asset Downgrade & E
       new Date(NOW_MS - 300 * 60_000).toISOString(),
       NOW_MS
     );
-    expect(critical.freshnessStatus).toBe('CRITICAL_STALE');
+    expect(critical.freshnessStatus).toBe('UNVERIFIED');
     expect(critical.stalenessPenaltyMin).toBe(15);
   });
 
@@ -66,7 +66,7 @@ describe('Stage 3 — Data Freshness (Staleness), Capability Asset Downgrade & E
     const sparshEval = decision.rankedHospitals.find(
       (r) => r.hospital.code === 'HOSP-NH44-SPARSH-YEL'
     )!;
-    expect(sparshEval.freshnessStatus).toBe('CRITICAL_STALE');
+    expect(sparshEval.freshnessStatus).toBe('UNVERIFIED');
     expect(sparshEval.stalenessPenaltyMin).toBe(15);
     expect(sparshEval.etdcMin).toBe(26.0);
     expect(decision.recommendedHospital.hospital.code).toBe('HOSP-NH44-ASTER-CMI');

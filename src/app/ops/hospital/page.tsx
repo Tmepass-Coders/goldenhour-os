@@ -261,7 +261,7 @@ export default function OpsHospitalAdminPage() {
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${freshnessBadgeStyle}`}
               >
                 <Clock className="h-3 w-3" />
-                {freshnessInfo.freshnessStatus} ({freshnessInfo.statusAgeMinutes}m old · +
+                {freshnessInfo.freshnessStatus} ({freshnessInfo.statusAgeMinutes === null ? 'age unknown' : `${freshnessInfo.statusAgeMinutes}m old`} · +
                 {freshnessInfo.stalenessPenaltyMin}m penalty)
               </span>
             </div>

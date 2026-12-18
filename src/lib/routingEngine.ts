@@ -90,44 +90,25 @@ export function computeEffectiveTraumaLevel(hospital: HospitalRecord): {
   return { effectiveTraumaLevel: 3, capabilityDowngraded: false, missingCriticalAssets: [] };
 }
 
-/**
- * Computes data-freshness staleness penalty from hospital.status_updated_at.
- * When status_updated_at is omitted (e.g., static seed tests), treats status as FRESH (0 min).
- */
+/** Compute model penalty and verification status from the reported timestamp. */
 export function computeStalenessPenalty(
   statusUpdatedAt: string | undefined,
   nowMs: number,
   config: RoutingConfig = ROUTING_CONFIG
 ): {
-  statusAgeMinutes: number;
+  statusAgeMinutes: number | null;
   freshnessStatus: FreshnessStatus;
   stalenessPenaltyMin: number;
 } {
-  if (!statusUpdatedAt) {
-    return { statusAgeMinutes: 0, freshnessStatus: 'FRESH', stalenessPenaltyMin: 0 };
-  }
-
-  const updatedMs = new Date(statusUpdatedAt).getTime();
-  if (!Number.isFinite(updatedMs)) {
-    return { statusAgeMinutes: 0, freshnessStatus: 'FRESH', stalenessPenaltyMin: 0 };
-  }
-
-  const ageMinutes = Math.max(0, Math.round((nowMs - updatedMs) / 60_000));
-  for (const tier of config.penalties.stalenessPenaltyMinutes) {
-    if (ageMinutes <= tier.maxAgeMinutes) {
-      return {
-        statusAgeMinutes: ageMinutes,
-        freshnessStatus: tier.status,
-        stalenessPenaltyMin: tier.penaltyMin,
-      };
-    }
-  }
-
-  const last = config.penalties.stalenessPenaltyMinutes[config.penalties.stalenessPenaltyMinutes.length - 1];
+  const tiers = config.penalties.stalenessPenaltyMinutes;
+  const ageMs = nowMs - (statusUpdatedAt ? Date.parse(statusUpdatedAt) : Number.NaN);
+  const ageKnown = Number.isFinite(ageMs) && ageMs >= 0;
+  const last = tiers[tiers.length - 1];
+  const tier = (ageKnown ? tiers.find(({ maxAgeMinutes }) => ageMs <= maxAgeMinutes * 60_000) : undefined) ?? last;
   return {
-    statusAgeMinutes: ageMinutes,
-    freshnessStatus: last.status,
-    stalenessPenaltyMin: last.penaltyMin,
+    statusAgeMinutes: ageKnown ? Math.floor(ageMs / 60_000) : null,
+    freshnessStatus: tier.status,
+    stalenessPenaltyMin: tier.penaltyMin,
   };
 }
 
@@ -157,7 +138,7 @@ function buildHospitalExplanation(ev: {
   capabilityDowngraded: boolean;
   missingCriticalAssets: string[];
   freshnessStatus: FreshnessStatus;
-  statusAgeMinutes: number;
+  statusAgeMinutes: number | null;
 }): string {
   const parts: string[] = [`${ev.travelEtaMin.toFixed(1)}m travel`];
   if (ev.congestionPenaltyMin > 0) {
@@ -172,11 +153,9 @@ function buildHospitalExplanation(ev: {
   if (ev.zeroIcuPenaltyMin > 0) {
     parts.push(`+${ev.zeroIcuPenaltyMin}m SIM 0 ICU beds`);
   }
-  if (ev.stalenessPenaltyMin > 0) {
-    const hrs = (ev.statusAgeMinutes / 60).toFixed(1);
-    parts.push(
-      `+${ev.stalenessPenaltyMin}m ${ev.freshnessStatus === 'CRITICAL_STALE' ? 'stale (>4h, call ER to verify)' : 'stale'} (${hrs}h old)`
-    );
+  if (ev.freshnessStatus !== 'FRESH') {
+    const age = ev.statusAgeMinutes === null ? 'age unknown' : `${ev.statusAgeMinutes}m old`;
+    parts.push(`+${ev.stalenessPenaltyMin}m ${ev.freshnessStatus.toLowerCase()} status (${age}, confirm by phone)`);
   }
   if (ev.pmRahatPenaltyMin > 0) {
     parts.push(`+${ev.pmRahatPenaltyMin}m SIM PM-RAHAT (${ev.hospital.sim_pm_rahat_status})`);
@@ -298,7 +277,8 @@ export function rankHospitalsForCrash(params: {
     const { effectiveTraumaLevel, capabilityDowngraded, missingCriticalAssets } =
       computeEffectiveTraumaLevel(hospital);
     const { statusAgeMinutes, freshnessStatus, stalenessPenaltyMin } = computeStalenessPenalty(
-      hospital.status_updated_at,
+      // Bundled synthetic hospitals have no database id or heartbeat.
+      hospital.status_updated_at ?? (hospital.id ? undefined : new Date(nowMs).toISOString()),
       nowMs,
       config
     );
@@ -379,37 +359,41 @@ export function rankHospitalsForCrash(params: {
 
   const nearestHospital = byNearest[0];
   const scoreOnlyHospital = rankedHospitals[0];
-  const tierMatches = rankedHospitals.filter((hospital) => hospital.capabilityMatch);
+  const verifiedHospitals = rankedHospitals.filter((hospital) => hospital.freshnessStatus !== 'UNVERIFIED');
+  const leadingEligible = verifiedHospitals[0] ?? nearestHospital;
+  const tierMatches = verifiedHospitals.filter((hospital) => hospital.capabilityMatch);
   const operationalPenalty = (hospital: HospitalRouteEvaluation) =>
     hospital.congestionPenaltyMin + hospital.zeroIcuPenaltyMin + hospital.stalenessPenaltyMin;
-  const needsL1Safeguard = triage.requiredTraumaLevel === 1 && !scoreOnlyHospital.capabilityMatch;
+  const needsL1Safeguard = triage.requiredTraumaLevel === 1 && !leadingEligible.capabilityMatch;
   const eligibleL1 = needsL1Safeguard
     ? tierMatches.find((hospital) => operationalPenalty(hospital) <= config.l1MaxOperationalPenaltyMinutes)
     : undefined;
-  const recommendedHospital = eligibleL1 ?? scoreOnlyHospital;
+  const recommendedHospital = eligibleL1 ?? leadingEligible;
   const l1SafeguardOverridden = needsL1Safeguard && tierMatches.length > 0 && !eligibleL1;
   let traumaTierWarning: string | null = null;
   if (!recommendedHospital.capabilityMatch) {
     const reason = l1SafeguardOverridden
       ? `every simulated L1 match exceeds the ${config.l1MaxOperationalPenaltyMinutes}-minute combined ER load, ICU and status-age penalty limit`
       : tierMatches.length === 0
-        ? `no eligible simulated L${triage.requiredTraumaLevel} match is available in the corridor`
+        ? `no eligible simulated L${triage.requiredTraumaLevel} match with usable status is available in the corridor`
         : 'the model score favours a lower-tier facility';
     traumaTierWarning = `Recommended hospital is below required trauma tier: ${reason}. Dispatcher review required.`;
   }
-  const recommendationOrder = eligibleL1
-    ? [eligibleL1, ...rankedHospitals.filter((hospital) => hospital !== eligibleL1)]
-    : rankedHospitals;
-  const etdcSavedMin = round1(nearestHospital.etdcMin - recommendedHospital.etdcMin);
-  const avoidedTransfer = !nearestHospital.capabilityMatch && recommendedHospital.capabilityMatch;
-  const recommendationSummary = eligibleL1
-    ? `The L1 safeguard prioritises the simulated trauma tier at ${eligibleL1.hospital.name}. Its model score is ${eligibleL1.etdcMin.toFixed(1)} min, compared with ${scoreOnlyHospital.etdcMin.toFixed(1)} min at ${scoreOnlyHospital.hospital.name}.`
-    : buildRecommendationSummary(
-    nearestHospital,
+  const recommendationOrder = [
     recommendedHospital,
-    etdcSavedMin,
-    triage.requiredTraumaLevel
-  );
+    ...verifiedHospitals.filter((hospital) => hospital !== recommendedHospital),
+    ...rankedHospitals.filter((hospital) => hospital.freshnessStatus === 'UNVERIFIED' && hospital !== recommendedHospital),
+  ];
+  const etdcSavedMin = round1(nearestHospital.etdcMin - recommendedHospital.etdcMin);
+  const avoidedTransfer = !nearestHospital.capabilityMatch && recommendedHospital.capabilityMatch &&
+    recommendedHospital.freshnessStatus !== 'UNVERIFIED';
+  const recommendationSummary = verifiedHospitals.length === 0
+    ? `No hospital has usable status. ${nearestHospital.hospital.name} is the closest fallback. Call to confirm its capability and availability.`
+    : eligibleL1
+      ? `The L1 safeguard prioritises the simulated trauma tier at ${eligibleL1.hospital.name}. Its model score is ${eligibleL1.etdcMin.toFixed(1)} min, compared with ${leadingEligible.etdcMin.toFixed(1)} min at ${leadingEligible.hospital.name}.`
+      : leadingEligible !== scoreOnlyHospital
+        ? `${leadingEligible.hospital.name} leads among facilities with usable status. ${scoreOnlyHospital.hospital.name} is unverified and excluded from automatic ranking.`
+        : buildRecommendationSummary(nearestHospital, recommendedHospital, etdcSavedMin, triage.requiredTraumaLevel);
 
   // Two-Stage "Stabilize-First" Clinical Advisory (operationalizing PM-RAHAT Lite + referral):
   // Triggered when immediate airway obstruction or severe uncontrolled hemorrhage occurs with
@@ -422,6 +406,7 @@ export function rankHospitalsForCrash(params: {
   if (
     hasImmediateLifeThreat &&
     recommendedHospital.capabilityMatch &&
+    recommendedHospital.freshnessStatus !== 'UNVERIFIED' &&
     recommendedHospital.travelEtaMin > config.stabilizeFirst.minL1TravelMinutes
   ) {
     const stage1Candidates = evaluations
@@ -429,6 +414,7 @@ export function rankHospitalsForCrash(params: {
         (ev) =>
           ev.travelEtaMin <= config.stabilizeFirst.maxStabilizationTravelMinutes &&
           !ev.isOverloaded &&
+          ev.freshnessStatus !== 'UNVERIFIED' &&
           ev.hospital.code !== recommendedHospital.hospital.code
       )
       .sort((a, b) => {
@@ -472,14 +458,13 @@ export function rankHospitalsForCrash(params: {
       'HAVERSINE_FALLBACK_ACTIVE: Crash outside precomputed corridor anchors; using straight-line circuity estimate.'
     );
   }
-  if (recommendedHospital.freshnessStatus === 'CRITICAL_STALE') {
-    warnings.push(
-      `STALE_RECOMMENDED_HOSPITAL: ${recommendedHospital.hospital.name} status is >4h old — call ER desk to verify live capacity.`
-    );
-  } else if (nearestHospital.freshnessStatus === 'CRITICAL_STALE') {
-    warnings.push(
-      `STALE_NEAREST_HOSPITAL: ${nearestHospital.hospital.name} status is >4h old (+${nearestHospital.stalenessPenaltyMin}m penalty applied; call ER to verify).`
-    );
+  if (recommendedHospital.freshnessStatus === 'UNVERIFIED') {
+    warnings.push(`UNVERIFIED_FALLBACK: Call to confirm ${recommendedHospital.hospital.name}'s trauma capability and capacity before using this option.`);
+  } else if (recommendedHospital.freshnessStatus === 'STALE') {
+    warnings.push(`STALE_RECOMMENDATION: Confirm ${recommendedHospital.hospital.name}'s status by phone.`);
+  }
+  if (nearestHospital !== recommendedHospital && nearestHospital.freshnessStatus === 'UNVERIFIED') {
+    warnings.push(`UNVERIFIED_NEAREST: ${nearestHospital.hospital.name} has unverified status. Confirm by phone before considering it.`);
   }
 
   return {

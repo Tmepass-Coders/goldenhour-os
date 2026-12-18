@@ -53,7 +53,7 @@ ETDC = travel ETA + ER congestion + trauma capability gap
        + no trauma ICU beds for L1 + stale status + PM-RAHAT tie-breaker
 ```
 
-Travel estimates use a [corridor road-time table](src/data/corridorRoutes.ts) and a straight-line distance fallback adjusted for road distance and traffic. The [triage rules](src/config/triage.ts) assign an L1, L2, or L3 requirement from the four reported observations. The [routing engine](src/lib/routingEngine.ts) can downgrade an effective trauma tier when a critical resource is unavailable. An L1 safeguard prioritizes eligible tier matches and warns dispatch when a lower-tier recommendation is shown. A dispatcher can see each score component and a prototype stabilize-first advisory when the scenario triggers one.
+Travel estimates use a [corridor road-time table](src/data/corridorRoutes.ts) and a straight-line distance fallback adjusted for road distance and traffic. The [triage rules](src/config/triage.ts) assign an L1, L2, or L3 requirement from the four reported observations. The [routing engine](src/lib/routingEngine.ts) can downgrade an effective trauma tier when a critical resource is unavailable. Dispatch flags stale hospital status and [excludes unverified claims](docs/data-freshness.md) when a facility with usable data is available. An L1 safeguard prioritizes eligible tier matches and warns dispatch when a lower-tier recommendation is shown. A dispatcher can see each score component and a prototype stabilize-first advisory when the scenario triggers one.
 
 After the app has cached its public screens, the reporter can open on a weak or absent data connection. A confirmed report can be stored on the device for later sync or copied as a one-segment GSM-7 code for manual entry in the dispatch demo. The backend checks whether repeat reports fall within 300 metres and 10 minutes of an open case, then merges eligible reports and keeps the highest severity observed. A token-scoped receipt tracks the submitted report.
 
@@ -66,14 +66,14 @@ The benchmark runs the same **500 seeded Bengaluru corridor crashes** through fo
 | Closest by road distance | 36.0% (180/500) | 10.8% (54/500) | 15.48 min | 64.0% (320/500) | 50.12 min |
 | Closest capable by road distance | 99.8% (499/500) | 11.6% (58/500) | 22.35 min | 0.2% (1/500) | 36.88 min |
 | Closest capable and available | 99.8% (499/500) | 0.2% (1/500) | 23.37 min | 0.2% (1/500) | 33.62 min |
-| GoldenHour OS | 99.6% (498/500) | 0.4% (2/500) | 24.90 min | 0.4% (2/500) | 31.46 min |
+| GoldenHour OS | 96.8% (484/500) | 1.0% (5/500) | 26.47 min | 3.2% (16/500) | 32.54 min |
 
 ```mermaid
 xychart-beta
     title "Mean modeled time to definitive care across 500 simulated crashes"
     x-axis ["Closest", "Closest capable", "Capable + available", "GoldenHour OS"]
     y-axis "Model ETDC (minutes)" 0 --> 60
-    bar [50.12, 36.88, 33.62, 31.46]
+    bar [50.12, 36.88, 33.62, 32.54]
 ```
 
 The closest-capable and available baseline requires the simulated effective trauma tier, ER load below 95%, and a trauma ICU bed for L1 cases. If none qualifies, it falls back to the closest tier match and then to the closest hospital. Secondary-transfer risk counts tier mismatches and serves as a proxy.

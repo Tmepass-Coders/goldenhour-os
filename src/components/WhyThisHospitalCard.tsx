@@ -51,7 +51,7 @@ function BreakdownRow({
           )}
           {evalItem.freshnessStatus !== 'FRESH' && (
             <span className="rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-900">
-              {evalItem.freshnessStatus === 'CRITICAL_STALE' ? 'Call ER (>4h stale)' : 'Stale (>2h)'}
+              {evalItem.freshnessStatus === 'UNVERIFIED' ? 'Unverified: call to confirm' : 'Stale: confirm by phone'}
             </span>
           )}
         </div>

@@ -63,7 +63,7 @@ export const ROUTING_CONFIG: RoutingConfig = {
     stalenessPenaltyMinutes: [
       { maxAgeMinutes: 120, penaltyMin: 0, status: 'FRESH' }, // Status up to two hours old, model min.
       { maxAgeMinutes: 240, penaltyMin: 6, status: 'STALE' }, // Status over two and up to four hours old, model min.
-      { maxAgeMinutes: Infinity, penaltyMin: 15, status: 'CRITICAL_STALE' }, // Status over four hours old, model min.
+      { maxAgeMinutes: Infinity, penaltyMin: 15, status: 'UNVERIFIED' }, // Status over four hours old, model min.
     ],
     pmRahatPenaltyMin: {
       DESIGNATED: 0, // Simulated designated status, model min.
